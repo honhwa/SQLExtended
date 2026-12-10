@@ -1,6 +1,10 @@
-DataByte for SSMS 2026.12.9.1514
+DataByte for SSMS 2026.12.10.1338
 
 New
+- Schema export: an MSSQLDump-compatible folder layout. Settings > Schema Cache > Folder layout now chooses between the SQLExtended layout and MSSQLDump, which writes table/view/sp/udf/type/seq/synonym/schema/trigger folders and schema.name.SmoType.sql files (~N suffix on case collisions), UTF-8 without BOM, CRLF with GO separators, and schema-qualified names via ScriptDom. (#21)
+- Entra MFA: connections harvested from Object Explorer now borrow the SSMS login for Schema Cache, ScriptCast, SQL Search, Schema Validation and the monitoring panels. Authentication and inline credentials are stripped from the connection string. (#10)
+- Environment Tabs: colours stay stable when a new tab for the same server opens. Each tab is pinned independently, the regex uses one path per line, and the Colour column is now a swatch drop-down. (#22)
+- Execute Current Statement: Shift+F5 runs only the top-level statement at the caret in the SQL Query Editor. GO inside a string or comment no longer splits the batch, and an existing selection is executed as-is. (#20)
 - Localization: a JSON catalogue with English and Simplified Chinese (zh-CN) resources. The History window, its toolbar, its tool-window caption and its status messages are translated; other windows stay in English for now. (#19)
 - Results grid: Export to Excel, directly under SSMS's own Save Results As (right-click a grid, or the Query menu). It writes the selected cells, rows or columns (Ctrl+A for everything) to a new .xlsx with the column names as a bold, frozen header row and a filter on every column. Numbers and dates go in as numbers and dates, chosen by the SQL type rather than by how the text looks, so a varchar 007 stays 007. Contributed by mmiglioranza. (#15)
 - ScriptCast: Connect All. When a Cast List names servers that are not connected, Connect All opens the SSMS connect dialog for each in turn, and the next opens once Object Explorer has the one you just connected. Stop connecting ends it at any point. Servers that are not connected are still skipped when you cast.
