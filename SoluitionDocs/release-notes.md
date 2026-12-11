@@ -1,6 +1,9 @@
-DataByte for SSMS 2026.12.10.1338
+DataByte for SSMS 2026.12.11.1220
 
 New
+- Schema export: the SQLExtended layout now writes one file per object holding everything about it — definition, permissions, role memberships, and users/roles/assemblies. Three options are on by default (permissions, CREATE OR ALTER, users/roles/assemblies); permissions are read once per database, and CREATE OR ALTER is a token rewrite that works on any server version. Fingerprints, mirror cleanup and Schema Compare were updated for the new folders. (#25)
+- SELECT * column picker: Shift+Tab straight after a star or alias.* opens a checkbox window grouped by table with aliases. Filter, All/None and a saved Table order control the list; Enter replaces the star with the ticked columns. Plain Tab still expands everything. (#26)
+- Column picker slots: Shift+Tab now also works in INSERT column lists and GROUP BY / ORDER BY / PARTITION BY. INSERT excludes identity, computed and rowversion columns; columns already in the list are not offered; UNION ORDER BY is refused. (#28)
 - Schema export: an MSSQLDump-compatible folder layout. Settings > Schema Cache > Folder layout now chooses between the SQLExtended layout and MSSQLDump, which writes table/view/sp/udf/type/seq/synonym/schema/trigger folders and schema.name.SmoType.sql files (~N suffix on case collisions), UTF-8 without BOM, CRLF with GO separators, and schema-qualified names via ScriptDom. (#21)
 - Entra MFA: connections harvested from Object Explorer now borrow the SSMS login for Schema Cache, ScriptCast, SQL Search, Schema Validation and the monitoring panels. Authentication and inline credentials are stripped from the connection string. (#10)
 - Environment Tabs: colours stay stable when a new tab for the same server opens. Each tab is pinned independently, the regex uses one path per line, and the Colour column is now a swatch drop-down. (#22)
