@@ -1,6 +1,7 @@
-DataByte for SSMS 2026.12.11.1220
+DataByte for SSMS 2026.12.15.1057
 
 New
+- Formatter: typing a semicolon that ends a statement can format just that statement with the active profile (Settings > Formatter > While typing, off by default). It ignores semicolons in strings, comments and bracketed names, does nothing when the batch does not parse, and keeps the typed semicolon even when the profile removes semicolons. The formatting is applied as its own undo step. (#30)
 - Schema export: the SQLExtended layout now writes one file per object holding everything about it — definition, permissions, role memberships, and users/roles/assemblies. Three options are on by default (permissions, CREATE OR ALTER, users/roles/assemblies); permissions are read once per database, and CREATE OR ALTER is a token rewrite that works on any server version. Fingerprints, mirror cleanup and Schema Compare were updated for the new folders. (#25)
 - SELECT * column picker: Shift+Tab straight after a star or alias.* opens a checkbox window grouped by table with aliases. Filter, All/None and a saved Table order control the list; Enter replaces the star with the ticked columns. Plain Tab still expands everything. (#26)
 - Column picker slots: Shift+Tab now also works in INSERT column lists and GROUP BY / ORDER BY / PARTITION BY. INSERT excludes identity, computed and rowversion columns; columns already in the list are not offered; UNION ORDER BY is refused. (#28)
@@ -17,6 +18,7 @@ New
 - Build and deploy: the xcopy deploy into SSMS no longer fails the build when Program Files is read-only; it warns and leaves the .vsix intact. `SoluitionDocs/Tools/grant-deploy-access.ps1` grants write access once from an elevated prompt, and `-p:SsmsDeploy=false` skips the deploy on build machines. The VSSDK targets import now uses NuGet's resolved package path.
 
 Fixed
+- zh-CN: the History time-filter label now reads "显示范围：" and the menu's no-preset item reads "（无已保存预设）". (#29)
 - Results grid: after dragging a column header to a new position, a selection across several columns could read the wrong columns, miss some, or be ignored. The aggregates pane and Copy as IN Filter now use exactly the columns you selected. (#16)
 - Replication monitor: publications that allow anonymous subscriptions or keep their snapshot ready showed two extra "virtual" subscriptions that never run, and they were counted in the totals. They are now hidden, as SQL Server's own Replication Monitor does.
 - Aggregate tests: pinned to en-US so they pass on non-English machines. Product behaviour is unchanged. (#17)
