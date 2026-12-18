@@ -40,6 +40,26 @@ one shows the step's command with no round trip — the text arrived with the se
 That needs `SERVERPROPERTY('ServerName')` rather than the connection string's Data Source (they differ behind
 an AG listener or a CNAME), which is why the probe returns it and the control remembers it.
 
+## SQL Search: previewing an object result
+
+Clicking an object result and double-clicking it share one rule: the result's database is **already on the
+connection string**, so `SchemaQueryService.GetSchemaScript` gets only `schema.object`.
+
+- The header may still show `database.schema.object`; that is for the reader. Folding that same three-part
+  name into the script lookup made `EditorHelper.ParseObjectName` split on the dots in an attached database
+  such as `…\WMS.MDF`, so it looked for schema `MDF` and showed no script. `SearchResult.SchemaQualifiedObjectName`
+  is the two-part form both paths use.
+- `SchemaScriptCachePolicy` lets a cached object be scripted in every `CacheState`. A result on screen came
+  from that cache; refusing to script it while a refresh was in flight pushed the click to a live query,
+  which could hang or fail and left the preview blank with no visible explanation.
+- Both UI continuations catch their own exceptions. A fire-and-forget `JoinableTask` is not observed by the
+  caller's `try`, so a failed `SetPreviewText` or `SchemaDialog` construction used to produce exactly the
+  reported symptom: the header changed, nothing else did, and there was no message anywhere.
+- `SetPreviewText` writes synchronously on the UI thread and ignores a result that is no longer selected.
+  It used to queue the write with `Dispatcher.BeginInvoke`; a later selection could clear the editor before
+  that queued write ran, leaving the header with its object name and an empty preview. The editor is also
+  scrolled home and redrawn explicitly after the write.
+
 ## SQL Search: Match whole word (issue #9)
 
 `Cache/SearchTextMatcher.cs` is the single definition of a match, used by the in-memory name and column pass,

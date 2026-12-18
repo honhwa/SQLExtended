@@ -186,6 +186,16 @@
   </ItemGroup>
 
   <!--
+    SQL Search's preview/dialog name and cache-read rules. Both are pure: the database is carried by the
+    connection string, and an object already found in the cache is scriptable whatever the refresh state says.
+  -->
+  <ItemGroup>
+    <Compile Include="..\SQLExtended\Cache\Models\CacheState.cs" Link="Cache\Models\CacheState.cs" />
+    <Compile Include="..\SQLExtended\Cache\Models\SearchResult.cs" Link="Cache\Models\SearchResult.cs" />
+    <Compile Include="..\SQLExtended\Cache\SchemaScriptCachePolicy.cs" Link="Cache\SchemaScriptCachePolicy.cs" />
+  </ItemGroup>
+
+  <!--
     The dashboards' shared section plan, which every query service below is built on. MonitorStatusReporter is
     the half of that file's subject that needs the Visual Studio threading assembly, and is deliberately in a
     separate file so this one stays linkable.

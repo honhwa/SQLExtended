@@ -161,13 +161,12 @@ internal static class SchemaQueryService
             }
         }
 
+        // Find the object before asking about the database's refresh state. A result on screen came from
+        // this cache, so the object is already known; a refresh in flight is no reason to push the click
+        // onto a live connection, which can hang or fail and leaves the preview blank.
         var state = cache.GetState(connKey, database);
-        if (state != CacheState.Ready && state != CacheState.Stale)
-            return null;
-
-        // Find the object
         var obj = cache.FindObject(connKey, database, schema, name);
-        if (obj == null) return null;
+        if (!SchemaScriptCachePolicy.CanScript(state, obj != null)) return null;
 
         schema = obj.SchemaName;
         var sb = new StringBuilder();

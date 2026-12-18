@@ -565,12 +565,13 @@ public partial class SqlSearchControl : UserControl
             PreviewTabs.SelectedItem = SchemaTab;
 
         string dbPrefix = !string.IsNullOrEmpty(vm.DatabaseName) ? $"{vm.DatabaseName}." : "";
-        string objectName = vm.MatchLocation == "ColumnName"
-            ? $"{dbPrefix}{vm.SchemaName}.{vm.ObjectName}"
-            : $"{dbPrefix}{vm.SchemaName}.{vm.DisplayName}";
+        // The header keeps the database for the reader. The query does not: it is already on a connection
+        // retargeted to that database, and ParseObjectName splits on dots in names such as …\WMS.MDF.
+        string displayName = $"{dbPrefix}{vm.SchemaQualifiedObjectName}";
+        string objectName = vm.SchemaQualifiedObjectName;
 
-        // The object being loaded - on a column match that is the table, not the column (DisplayName).
-        PreviewHeader.Text = $"{objectName} \u2014 loading...";
+        // The object being loaded - on a column match that is the table, not the matched column.
+        PreviewHeader.Text = $"{displayName} \u2014 loading...";
         PreviewHeader.SetResourceReference(ForegroundProperty, "SqlxHeading");
         PreviewEditor.Text = "";
         TempTableEditor.Text = "";
@@ -593,23 +594,36 @@ public partial class SqlSearchControl : UserControl
 
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
-            if (error != null)
+            // Nothing observes a fire-and-forget JoinableTask's exceptions. A failure here used to leave the
+            // header at the object name and the pane blank, which is indistinguishable from "no schema".
+            try
             {
-                SetPreviewText(vm, $"-- Error: {error.Message}", isError: true);
-            }
-            else if (!string.IsNullOrEmpty(schemaScript))
-            {
-                SetPreviewText(vm, schemaScript, isError: false);
-
-                if (isTable)
+                if (error != null)
                 {
-                    var settings = SQLExtendedSettings.Load();
-                    TempTableEditor.Text = TempTableScriptBuilder.Build(schemaScript, vm.ObjectName, settings.TempTableDropIfExists);
+                    SetPreviewText(vm, $"-- Error: {error.Message}", isError: true);
+                }
+                else if (!string.IsNullOrEmpty(schemaScript))
+                {
+                    SetPreviewText(vm, schemaScript, isError: false);
+
+                    if (isTable)
+                    {
+                        var settings = SQLExtendedSettings.Load();
+                        TempTableEditor.Text = TempTableScriptBuilder.Build(schemaScript, vm.ObjectName, settings.TempTableDropIfExists);
+                        TempTableEditor.ScrollToHome();
+                        TempTableEditor.TextArea.TextView.Redraw();
+                    }
+                }
+                else
+                {
+                    SetPreviewText(vm, $"-- No schema found for '{displayName}'", isError: true);
                 }
             }
-            else
+            catch (Exception ex)
             {
-                SetPreviewText(vm, $"-- No schema found for '{objectName}'", isError: true);
+                Diagnostics.SQLExtendedLog.Error("SqlSearch", "Rendering the schema preview failed", ex);
+                PreviewHeader.SetResourceReference(ForegroundProperty, "SqlxError");
+                PreviewEditor.Text = $"-- Error: {ex.Message}";
             }
         });
     }
@@ -649,25 +663,34 @@ public partial class SqlSearchControl : UserControl
         _searchHighlighter.SearchTerm = SearchTextBox.Text?.Trim();
         _searchHighlighter.WholeWord = MatchWholeWordCheck.IsChecked == true;
         PreviewEditor.Text = sb.ToString();
+        PreviewEditor.ScrollToHome();
+        PreviewEditor.TextArea.TextView.Redraw();
         TempTableEditor.Text = "";
     }
 
     private void SetPreviewText(SearchResultViewModel vm, string text, bool isError)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            string dbPrefix = !string.IsNullOrEmpty(vm.DatabaseName) ? $"{vm.DatabaseName}." : "";
-            string headerName = vm.MatchLocation == "ColumnName"
-                ? $"{dbPrefix}{vm.SchemaName}.{vm.ObjectName}"
-                : $"{dbPrefix}{vm.SchemaName}.{vm.DisplayName}";
+        ThreadHelper.ThrowIfNotOnUIThread();
 
-            PreviewHeader.Text = headerName;
-            PreviewHeader.SetResourceReference(ForegroundProperty, isError ? "SqlxError" : "SqlxHeading");
+        // Callers have already switched to the UI thread. Going through BeginInvoke here queued the write
+        // behind any further selection change, so a stale result could clear the editor and leave the
+        // header updated with nothing underneath it.
+        if (!ReferenceEquals(ResultsList.SelectedItem, vm))
+            return;
 
-            _searchHighlighter.SearchTerm = isError ? null : SearchTextBox.Text?.Trim();
-            _searchHighlighter.WholeWord = MatchWholeWordCheck.IsChecked == true;
-            PreviewEditor.Text = text;
-        }));
+        string dbPrefix = !string.IsNullOrEmpty(vm.DatabaseName) ? $"{vm.DatabaseName}." : "";
+        string headerName = vm.MatchLocation == "ColumnName"
+            ? $"{dbPrefix}{vm.SchemaName}.{vm.ObjectName}"
+            : $"{dbPrefix}{vm.SchemaName}.{vm.DisplayName}";
+
+        PreviewHeader.Text = headerName;
+        PreviewHeader.SetResourceReference(ForegroundProperty, isError ? "SqlxError" : "SqlxHeading");
+
+        _searchHighlighter.SearchTerm = isError ? null : SearchTextBox.Text?.Trim();
+        _searchHighlighter.WholeWord = MatchWholeWordCheck.IsChecked == true;
+        PreviewEditor.Text = text ?? "";
+        PreviewEditor.ScrollToHome();
+        PreviewEditor.TextArea.TextView.Redraw();
     }
 
     private void ClearPreview()
@@ -801,9 +824,9 @@ public partial class SqlSearchControl : UserControl
 
         try
         {
-            string objectName = vm.MatchLocation == "ColumnName"
-                ? $"{vm.SchemaName}.{vm.ObjectName}"
-                : $"{vm.SchemaName}.{vm.DisplayName}";
+            // Two-part: the connection below is already retargeted to the result's database, and a dotted
+            // database name in this string would be misread by ParseObjectName.
+            string objectName = vm.SchemaQualifiedObjectName;
 
             string targetConnStr = ConnectionHelper.GetConnectionStringForDatabase(vm.ConnectionString, vm.DatabaseName);
             string connectionKey = vm.ConnectionKey;
@@ -825,18 +848,28 @@ public partial class SqlSearchControl : UserControl
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
-                if (error != null)
+                // The outer try/catch cannot see this far into the fire-and-forget task. A dialog constructor
+                // or ShowDialog failure used to leave no window and no message at all.
+                try
                 {
-                    StatusText.Text = $"Error: {error.Message}";
+                    if (error != null)
+                    {
+                        StatusText.Text = $"Error: {error.Message}";
+                    }
+                    else if (!string.IsNullOrEmpty(schemaScript))
+                    {
+                        new SchemaDialog(objectName, schemaScript, targetConnStr).ShowDialog();
+                    }
+                    else
+                    {
+                        string dbInfo = !string.IsNullOrEmpty(databaseName) ? $" in [{databaseName}]" : "";
+                        StatusText.Text = $"Object '{objectName}' not found{dbInfo}";
+                    }
                 }
-                else if (!string.IsNullOrEmpty(schemaScript))
+                catch (Exception ex)
                 {
-                    new SchemaDialog(objectName, schemaScript, targetConnStr).ShowDialog();
-                }
-                else
-                {
-                    string dbInfo = !string.IsNullOrEmpty(databaseName) ? $" in [{databaseName}]" : "";
-                    StatusText.Text = $"Object '{objectName}' not found{dbInfo}";
+                    Diagnostics.SQLExtendedLog.Error("SqlSearch", "Opening the schema dialog failed", ex);
+                    StatusText.Text = $"Error: {ex.Message}";
                 }
             });
         }

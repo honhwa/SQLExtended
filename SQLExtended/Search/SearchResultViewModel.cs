@@ -43,6 +43,8 @@ internal sealed class SearchResultViewModel
 
     public string SchemaName => _result?.SchemaName;
     public string ObjectName => IsJobStep ? _jobStep.StepName : _result.ObjectName;
+    /// <summary>Two-part script name — the database travels on the connection string, never in this name.</summary>
+    public string SchemaQualifiedObjectName => _result?.SchemaQualifiedObjectName;
     public string ObjectType => IsJobStep ? "JobStep" : _result.ObjectType;
     public string MatchLocation => IsJobStep ? _jobStep.MatchedIn : _result.MatchLocation;
     public string MatchDetail => IsJobStep ? _jobStep.Snippet : _result.MatchDetail;
