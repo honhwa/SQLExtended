@@ -6,10 +6,10 @@ using System.Text.RegularExpressions;
 
 namespace SQLExtended.Safety;
 
-/// <summary>One UPDATE or DELETE that would touch every row of its target.</summary>
+/// <summary>One statement that would remove data or an object: UPDATE/DELETE with no WHERE, a TRUNCATE, or a DROP.</summary>
 internal sealed class UnsafeDmlFinding
 {
-    public string Kind { get; set; }    // "UPDATE" or "DELETE"
+    public string Kind { get; set; }    // "UPDATE", "DELETE", "TRUNCATE" or "DROP"
     public string Target { get; set; }
     public int Line { get; set; }
     public string Snippet { get; set; }
@@ -27,7 +27,9 @@ internal sealed class UnsafeDmlResult
 }
 
 /// <summary>
-/// Finds UPDATE and DELETE statements with no WHERE clause in the text about to be executed.
+/// Finds statements that would remove data or an object in the text about to be executed: UPDATE and DELETE with
+/// no WHERE clause, every TRUNCATE TABLE, and every DROP of a table, view, procedure, function, trigger, synonym,
+/// schema, database, index or other securable.
 ///
 /// <para>Free of VS, WPF and SqlClient so the test project links it. Deliberately not flagged, because each one
 /// either cannot touch every row or is not executed by running the script:</para>
@@ -37,6 +39,7 @@ internal sealed class UnsafeDmlResult
 ///   comma joins do not, nor does an inner join between other tables, nor <c>ON 1 = 1</c>);</item>
 ///   <item><c>WHERE CURRENT OF cursor</c> — that is a WHERE clause;</item>
 ///   <item>statements inside CREATE/ALTER PROCEDURE, FUNCTION or TRIGGER — running the script defines them, it does not run them.</item>
+///   <item><c>ALTER TABLE ... DROP COLUMN</c> — that is a column change, not dropping an object.</item>
 /// </list>
 /// TOP (n) is still flagged: <c>DELETE TOP (1000) FROM t</c> in a loop is a purge of the whole table.
 /// </summary>
@@ -76,6 +79,45 @@ internal static class UnsafeDmlAnalyzer
 
         public override void Visit(DeleteSpecification node) => Check("DELETE", node, node.Target, node.WhereClause, node.FromClause);
 
+        // A TRUNCATE always empties the whole table — there is no WHERE to make it safe. #temp targets stay exempt.
+        public override void Visit(TruncateTableStatement node)
+        {
+            if (IsScratchName(node.TableName)) return;
+            Add(node, "TRUNCATE", ObjectName(node.TableName));
+        }
+
+        // DROP TABLE/VIEW/PROCEDURE/FUNCTION/TRIGGER/SYNONYM/TYPE/… all derive from DropObjectsStatement and carry an
+        // Objects list. Each named object is reported separately, so "DROP TABLE a, b" yields two findings.
+        public override void Visit(DropObjectsStatement node)
+        {
+            if (node.Objects == null) return;
+            foreach (var obj in node.Objects)
+            {
+                if (IsScratchName(obj)) continue;
+                Add(node, "DROP", ObjectName(obj));
+            }
+        }
+
+        public override void Visit(DropSchemaStatement node) => Add(node, "DROP", ObjectName(node.Schema));
+
+        public override void Visit(DropDatabaseStatement node)
+        {
+            if (node.Databases == null) return;
+            foreach (var db in node.Databases)
+                Add(node, "DROP", db?.Value ?? "(database)");
+        }
+
+        // DROP INDEX ix ON dbo.T: the clause names the base object; report that as the target.
+        public override void Visit(DropIndexStatement node)
+        {
+            if (node.DropIndexClauses == null) return;
+            foreach (var clause in node.DropIndexClauses.OfType<DropIndexClause>())
+                Add(node, "DROP", ObjectName(clause.Object));
+        }
+
+        private void Add(TSqlFragment node, string kind, string target) =>
+            findings.Add(new UnsafeDmlFinding { Kind = kind, Target = target, Line = node.StartLine, Snippet = Snippet(node) });
+
         private void Check(string kind, TSqlFragment node, TableReference target, WhereClause where, FromClause from)
         {
             if (where != null) return;
@@ -88,9 +130,12 @@ internal static class UnsafeDmlAnalyzer
         private static bool IsScratchTable(TableReference target) => target switch
         {
             VariableTableReference => true,
-            NamedTableReference n => n.SchemaObject?.BaseIdentifier?.Value?.StartsWith("#") == true,
+            NamedTableReference n => IsScratchName(n.SchemaObject),
             _ => false
         };
+
+        private static bool IsScratchName(SchemaObjectName name) =>
+            name?.BaseIdentifier?.Value?.StartsWith("#") == true;
 
         /// <summary>
         /// Whether the target's own rows are cut down by an INNER JOIN: the target appears in the FROM clause, sits on
@@ -166,10 +211,13 @@ internal static class UnsafeDmlAnalyzer
 
         private static string TargetName(TableReference target) => target switch
         {
-            NamedTableReference n => string.Join(".", n.SchemaObject.Identifiers.Select(i => i.Value)),
+            NamedTableReference n => ObjectName(n.SchemaObject),
             VariableTableReference v => v.Variable.Name,
             _ => "(target)"
         };
+
+        private static string ObjectName(SchemaObjectName name) =>
+            name == null ? "(target)" : string.Join(".", name.Identifiers.Select(i => i.Value));
 
         private string Snippet(TSqlFragment node)
         {

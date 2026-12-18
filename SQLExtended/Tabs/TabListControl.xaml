@@ -1,0 +1,31 @@
+<UserControl x:Class="SQLExtended.Tabs.TabListControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource SqlxSurface}">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBox x:Name="SearchBox" Grid.Row="0" Margin="0,0,0,6" Padding="4"
+                 Background="{DynamicResource SqlxControl}" Foreground="{DynamicResource SqlxText}"
+                 BorderBrush="{DynamicResource SqlxBorderSubtle}"
+                 TextChanged="OnSearchChanged"/>
+        <ListBox x:Name="Results" Grid.Row="1"
+                 Background="{DynamicResource SqlxControl}" Foreground="{DynamicResource SqlxText}"
+                 BorderBrush="{DynamicResource SqlxBorderSubtle}"
+                 MouseDoubleClick="OnDoubleClick" KeyDown="OnKeyDown">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Display}" Foreground="{DynamicResource SqlxText}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SqlxTextChrome}" FontSize="11"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" Margin="0,6,0,0" Foreground="{DynamicResource SqlxTextChrome}" FontSize="11"
+                   Text="Type to filter by name, server, database or SQL. Double-click or Enter to switch / reopen a window. Ctrl+Shift+T reopens the last closed."/>
+    </Grid>
+</UserControl>

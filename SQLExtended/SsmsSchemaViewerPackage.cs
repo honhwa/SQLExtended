@@ -34,7 +34,7 @@ namespace SQLExtended;
 // The 3 is the command table's version: bump it whenever the .vsct changes. The shell re-merges an extension's commands
 // and key bindings only when this changes (or on /setup), so a new command is otherwise missing from Tools > Options >
 // Keyboard and its shortcut does nothing, however many times the DLL is replaced.
-[ProvideMenuResource("Menus.ctmenu", 7)]
+[ProvideMenuResource("Menus.ctmenu", 10)]
 [ProvideToolWindow(typeof(SqlSearchToolWindow), Style = VsDockStyle.Tabbed, DockedWidth = 400, DockedHeight = 600, Orientation = ToolWindowOrientation.Right)]
 [ProvideToolWindow(typeof(SqlHistoryToolWindow), Style = VsDockStyle.Tabbed, DockedWidth = 400, DockedHeight = 600, Orientation = ToolWindowOrientation.Right)]
 [ProvideToolWindow(typeof(ScriptLibraryToolWindow), Style = VsDockStyle.Tabbed, DockedWidth = 500, DockedHeight = 600, Orientation = ToolWindowOrientation.Right)]
@@ -56,12 +56,14 @@ namespace SQLExtended;
 // Schema Compare is wide (two editors side by side), so it opens in the document well like a query window.
 [ProvideToolWindow(typeof(SchemaCompare.Ssms.SchemaCompareToolWindow), Style = VsDockStyle.MDI)]
 [ProvideToolWindow(typeof(ScriptCast.ScriptCastToolWindow), Style = VsDockStyle.MDI)]
+[ProvideToolWindow(typeof(Tabs.TabListToolWindow), Style = VsDockStyle.Tabbed, DockedWidth = 420, DockedHeight = 600, Orientation = ToolWindowOrientation.Right)]
 public sealed class SsmsSchemaViewerPackage : AsyncPackage
 {
     public const string PackageGuidString = "f1e2d3c4-a5b6-7890-abcd-ef1234567890";
 
     private DatabaseChangeMonitor _dbMonitor;
     private TabHistoryTracker _historyTracker;
+    private Tabs.TabsFeature _tabsFeature;
     private UpdateCheckService _updateCheckService;
 
     protected override async Task InitializeAsync(
@@ -133,6 +135,9 @@ public sealed class SsmsSchemaViewerPackage : AsyncPackage
         try { await SchemaValidationCommand.InitializeAsync(this); }
         catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "SchemaValidationCommand init failed", ex); }
 
+        try { await Crud.GenerateCrudCommand.InitializeAsync(this); }
+        catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "GenerateCrudCommand init failed", ex); }
+
         try { await SettingsCommand.InitializeAsync(this); }
         catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "SettingsCommand init failed", ex); }
 
@@ -159,6 +164,9 @@ public sealed class SsmsSchemaViewerPackage : AsyncPackage
 
         try { await ResultsGrid.CopyAsInFilterCommand.InitializeAsync(this); }
         catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "CopyAsInFilterCommand init failed", ex); }
+
+        try { await ResultsGrid.CopyAsCsvCommand.InitializeAsync(this); }
+        catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "CopyAsCsvCommand init failed", ex); }
 
         try { await ResultsGrid.ExportToExcelCommand.InitializeAsync(this); }
         catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "ExportToExcelCommand init failed", ex); }
@@ -271,6 +279,20 @@ public sealed class SsmsSchemaViewerPackage : AsyncPackage
             Diagnostics.SQLExtendedLog.Error("Package", "TabHistoryTracker init failed", ex);
         }
 
+        // Track query windows for the tab list / switcher / reopen. Off by setting; fail-soft.
+        try
+        {
+            _tabsFeature = new Tabs.TabsFeature();
+            _tabsFeature.Start();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.SQLExtendedLog.Error("Package", "TabsFeature init failed", ex);
+        }
+
+        try { await Tabs.TabListCommand.InitializeAsync(this, _tabsFeature); }
+        catch (Exception ex) { Diagnostics.SQLExtendedLog.Error("Package", "TabListCommand init failed", ex); }
+
         // Fire-and-forget update check. Runs on a background task; cheap when feed URL is unset or cooldown is active.
         try
         {
@@ -292,6 +314,8 @@ public sealed class SsmsSchemaViewerPackage : AsyncPackage
             try { ObjectExplorer.ServerGroupFolderService.Dispose(); }
             catch { }
             try { _historyTracker?.Dispose(); }
+            catch { }
+            try { _tabsFeature?.Dispose(); }
             catch { }
             try { HistoryService.Instance.Dispose(); }
             catch { }

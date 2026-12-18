@@ -105,6 +105,25 @@ public partial class SQLExtendedSettingsDialog : Window
             ChkRainbowBlocks.IsChecked = _settings.RainbowParensIncludeBlocks;
             ChkCommentTags.IsChecked = _settings.CommentTagsEnabled;
 
+            // Editor — live diagnostics
+            ChkSyntaxDiagnostics.IsChecked = _settings.SyntaxDiagnosticsEnabled;
+            ChkLintEnabled.IsChecked = _settings.LintEnabled;
+            var disabledLintRules = new HashSet<string>(_settings.LintDisabledRules ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            LintRulesPanel.Children.Clear();
+            foreach (var rule in EditorDiagnostics.LintRuleCatalog.Rules)
+            {
+                var check = new CheckBox
+                {
+                    Content = rule.Title,
+                    ToolTip = rule.Description,
+                    Tag = rule.Id,
+                    IsChecked = !disabledLintRules.Contains(rule.Id),
+                    Style = (Style)FindResource("DarkCheck"),
+                    Margin = new Thickness(0, 2, 16, 2),
+                };
+                LintRulesPanel.Children.Add(check);
+            }
+
             // Items are the schemes themselves; the combo shows DisplayName via the ToString below, so a
             // scheme added to CommentThemes appears here without touching this file.
             CboCommentScheme.ItemsSource = Comments.CommentThemes.All.Select(s => new SchemeItem(s)).ToList();
@@ -232,6 +251,17 @@ public partial class SQLExtendedSettingsDialog : Window
         _settings.UnsafeDmlGuardEnabled = ChkUnsafeDmlGuard.IsChecked == true;
         _settings.RainbowParensIncludeBlocks = ChkRainbowBlocks.IsChecked == true;
         _settings.CommentTagsEnabled = ChkCommentTags.IsChecked == true;
+
+        // Editor — live diagnostics
+        _settings.SyntaxDiagnosticsEnabled = ChkSyntaxDiagnostics.IsChecked == true;
+        _settings.LintEnabled = ChkLintEnabled.IsChecked == true;
+        var disabledLintRules = new List<string>();
+        foreach (CheckBox check in LintRulesPanel.Children)
+        {
+            if (check.IsChecked != true && check.Tag is string ruleId)
+                disabledLintRules.Add(ruleId);
+        }
+        _settings.LintDisabledRules = disabledLintRules;
         if (CboCommentScheme.SelectedItem is SchemeItem scheme)
             _settings.CommentScheme = scheme.Scheme;
 

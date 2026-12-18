@@ -138,11 +138,31 @@ public sealed class SQLExtendedSettings
     /// </summary>
     public bool RainbowParensIncludeBlocks { get; set; } = false;
 
+    // --- Editor: live diagnostics ---
+
+    /// <summary>
+    /// Underline syntax errors in the query editor with ScriptDom after a 750 ms typing pause. Off-switch for the
+    /// syntax tagger; like the other editor taggers, settings are read on the UI thread and applied live.
+    /// </summary>
+    public bool SyntaxDiagnosticsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Underline lint rule warnings in the query editor. Lint runs only when the script has no syntax errors
+    /// (the syntax tagger already marks those), and only rules not listed in <see cref="LintDisabledRules"/>.
+    /// </summary>
+    public bool LintEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Lint rule ids switched off by the user (e.g. "select-star"). Matched case-insensitively; null or empty
+    /// means every rule is enabled.
+    /// </summary>
+    public List<string> LintDisabledRules { get; set; } = new();
+
     // --- Editor: execution safety ---
 
     /// <summary>
-    /// Ask before executing an UPDATE or DELETE that has no WHERE clause, and cancel the execution on No.
-    /// See <c>Safety/UnsafeDmlAnalyzer</c> for what is deliberately not flagged (temp tables, a target restricted by an INNER JOIN, module bodies).
+    /// Ask before executing an UPDATE or DELETE with no WHERE clause, a TRUNCATE, or a DROP, and cancel on No.
+    /// See <c>Safety/UnsafeDmlAnalyzer</c> for what is deliberately not flagged (temp tables, a target restricted by an INNER JOIN, module bodies, ALTER TABLE DROP COLUMN).
     /// </summary>
     public bool UnsafeDmlGuardEnabled { get; set; } = true;
 
@@ -155,6 +175,12 @@ public sealed class SQLExtendedSettings
     /// which is why — as with the rainbow parentheses — there is no palette here.
     /// </summary>
     public bool CommentTagsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Highlight every use of the table alias, column or variable under the caret. Uses Fonts and Colors
+    /// ("SQLExtended Alias Occurrence") for the tint, so it can be recoloured there like the comment tags.
+    /// </summary>
+    public bool HighlightOccurrencesEnabled { get; set; } = true;
 
     /// <summary>
     /// Which colour scheme to write into Fonts and Colors. See <c>CommentThemes</c> for what each one is
@@ -289,6 +315,15 @@ public sealed class SQLExtendedSettings
 
     /// <summary>Capture tab snapshots when text changes.</summary>
     public bool HistoryEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Track query windows for the tab list (Ctrl+K, Ctrl+T), switching and reopen-closed. Records are kept
+    /// under %APPDATA%\SQLExtended\SSMS\tabs.
+    /// </summary>
+    public bool TabsEnabled { get; set; } = true;
+
+    /// <summary>Closed tab records older than this are removed on startup.</summary>
+    public int TabsKeepClosedDays { get; set; } = 30;
 
     /// <summary>Milliseconds of typing-pause required before snapshotting a tab.</summary>
     public int HistoryDebounceMs { get; set; } = 2000;
@@ -488,6 +523,24 @@ public sealed class SQLExtendedSettings
     /// Opening it once (Ctrl+Alt+G) is the explicit act; after that it just keeps up.
     /// </summary>
     public bool GridAggregatesAutoShow { get; set; } = false;
+
+    /// <summary>Copy as CSV: write the column names as the first row.</summary>
+    public bool CsvIncludeHeader { get; set; } = true;
+
+    /// <summary>Copy as CSV: quote every field rather than only those containing a delimiter, quote or newline.</summary>
+    public bool CsvQuoteAll { get; set; } = false;
+
+    /// <summary>Copy as CSV: text written for a NULL cell. Empty means an empty field.</summary>
+    public string CsvNullToken { get; set; } = "";
+
+    /// <summary>Copy as CSV: prefix a leading = + - @ with an apostrophe so a spreadsheet treats it as text, not a formula.</summary>
+    public bool CsvGuardFormula { get; set; } = true;
+
+    /// <summary>Copy as CSV: field separator, one character (for example comma, tab or semicolon).</summary>
+    public string CsvDelimiter { get; set; } = ",";
+
+    /// <summary>Copy as CSV: prepend a UTF-8 BOM so spreadsheet apps read non-ASCII text correctly.</summary>
+    public bool CsvUtf8Bom { get; set; } = false;
 
     /// <summary>
     /// Largest selection that will be aggregated, in cells. A bigger selection is refused outright rather

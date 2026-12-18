@@ -420,6 +420,19 @@ public partial class FormatterOptionsDialog : Window
         UpdateProfileButtons();
     }
 
+    private void MatchMyStyle_Click(object sender, RoutedEventArgs e)
+    {
+        // Infer from the options currently on screen, not from a stale copy.
+        ReadOptionsFromUI();
+        var window = new MatchStyleWindow(_options) { Owner = this };
+        if (window.ShowDialog() != true || window.ResultOptions == null)
+            return;
+
+        _options = window.ResultOptions;
+        LoadOptionsToUI();
+        TxtProfileStatus.Text = "Matched — review, then Save As or OK";
+    }
+
     private void SaveProfileAs_Click(object sender, RoutedEventArgs e)
     {
         var name = PromptForName("Save Profile As", "Enter a name for the new profile:", "");

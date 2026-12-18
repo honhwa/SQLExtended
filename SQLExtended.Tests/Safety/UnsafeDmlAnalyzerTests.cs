@@ -10,6 +10,10 @@ namespace SQLExtended.Tests.Safety;
 /// </summary>
 public class UnsafeDmlAnalyzerTests
 {
+
+
+
+
     private static UnsafeDmlResult Analyze(string sql) => UnsafeDmlAnalyzer.Analyze(sql);
 
     [Theory]
@@ -101,5 +105,81 @@ public class UnsafeDmlAnalyzerTests
         Assert.DoesNotContain("\n", snippet);
         Assert.True(snippet.Length <= 101);
         Assert.EndsWith("…", snippet);
+    }
+
+    // ---- TRUNCATE / DROP (port from Quill's safety warnings) ----
+
+    [Theory]
+    [InlineData("TRUNCATE TABLE dbo.Customers")]
+    [InlineData("truncate table Sales.Orders")]
+    [InlineData("TRUNCATE TABLE [dbo].[Customers]")]
+    public void Truncate_IsFlagged(string sql)
+    {
+        var finding = Assert.Single(Analyze(sql).Findings);
+        Assert.Equal("TRUNCATE", finding.Kind);
+        Assert.Equal(1, finding.Line);
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE dbo.Customers", "DROP", "dbo.Customers")]
+    [InlineData("DROP TABLE IF EXISTS dbo.Customers", "DROP", "dbo.Customers")]
+    [InlineData("DROP PROCEDURE dbo.Purge", "DROP", "dbo.Purge")]
+    [InlineData("DROP VIEW dbo.V", "DROP", "dbo.V")]
+    [InlineData("DROP FUNCTION dbo.f", "DROP", "dbo.f")]
+    [InlineData("DROP TRIGGER dbo.trg", "DROP", "dbo.trg")]
+    [InlineData("DROP SYNONYM dbo.S", "DROP", "dbo.S")]
+    [InlineData("DROP SCHEMA dbo2", "DROP", "dbo2")]
+    [InlineData("DROP DATABASE TestDb", "DROP", "TestDb")]
+    [InlineData("DROP INDEX IX_C ON dbo.T", "DROP", "dbo.T")]
+    public void Drop_IsFlagged(string sql, string kind, string target)
+    {
+        var finding = Assert.Single(Analyze(sql).Findings);
+        Assert.Equal(kind, finding.Kind);
+        Assert.Equal(target, finding.Target);
+    }
+
+    [Theory]
+    [InlineData("TRUNCATE TABLE #Work")]
+    [InlineData("DROP TABLE #Work")]
+    [InlineData("drop table @t")]
+    [InlineData("SELECT 1")]                                  // no drop/truncate keyword
+    [InlineData("CREATE TABLE dbo.T (Id int)")]
+    [InlineData("ALTER TABLE dbo.T DROP COLUMN C")]            // DROP COLUMN is not DROP OBJECT
+    public void NonDangerousStatement_IsNotFlagged(string sql) => Assert.Empty(Analyze(sql).Findings);
+
+    [Fact]
+    public void TruncateAndDropInsideModuleBody_AreNotFlagged()
+    {
+        const string sql = "CREATE PROCEDURE dbo.Purge AS BEGIN TRUNCATE TABLE dbo.Log; DROP TABLE dbo.Old; END";
+        Assert.Empty(Analyze(sql).Findings);
+    }
+
+    [Fact]
+    public void MultipleDropTargets_AreEachFlagged()
+    {
+        const string sql = "DROP TABLE dbo.A, dbo.B";
+        var findings = Analyze(sql).Findings;
+        Assert.Equal(2, findings.Count);
+        Assert.All(findings, f => Assert.Equal("DROP", f.Kind));
+    }
+
+    [Fact]
+    public void MixedBatch_ReportsTruncateDropUpdateDelete_WithLineAndTarget()
+    {
+        const string sql = "UPDATE dbo.A SET X = 1;\r\nTRUNCATE TABLE dbo.B;\r\nDROP TABLE dbo.C;\r\nDELETE FROM dbo.D;";
+        var findings = Analyze(sql).Findings;
+
+        Assert.Equal(4, findings.Count);
+        Assert.Equal(("UPDATE", "dbo.A", 1), (findings[0].Kind, findings[0].Target, findings[0].Line));
+        Assert.Equal(("TRUNCATE", "dbo.B", 2), (findings[1].Kind, findings[1].Target, findings[1].Line));
+        Assert.Equal(("DROP", "dbo.C", 3), (findings[2].Kind, findings[2].Target, findings[2].Line));
+        Assert.Equal(("DELETE", "dbo.D", 4), (findings[3].Kind, findings[3].Target, findings[3].Line));
+    }
+
+    [Fact]
+    public void DropInStringOrComment_IsNotFlagged()
+    {
+        Assert.Empty(Analyze("SELECT 'DROP TABLE dbo.T'").Findings);
+        Assert.Empty(Analyze("-- TRUNCATE TABLE dbo.T\r\nSELECT 1").Findings);
     }
 }

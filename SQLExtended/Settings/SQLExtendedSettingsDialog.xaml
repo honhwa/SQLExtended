@@ -337,12 +337,29 @@
                         <TextBlock Style="{StaticResource DimLabel}" Margin="0,12,0,0"
                                    Text="These colours live in the same place: Tools &#x2192; Options &#x2192; Environment &#x2192; Fonts and Colors, under &quot;SQLExtended Comment&quot;."/>
 
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Execution safety" Margin="0,18,0,6"/>
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Live diagnostics" Margin="0,18,0,6"/>
 
-                        <CheckBox x:Name="ChkUnsafeDmlGuard" Content="Confirm before executing UPDATE or DELETE without WHERE"
+                        <CheckBox x:Name="ChkSyntaxDiagnostics" Content="Show syntax errors as you type"
                                   Style="{StaticResource DarkCheck}"/>
                         <TextBlock Style="{StaticResource DimLabel}"
-                                   Text="Checks the selection, or the whole script when nothing is selected, each time a query is executed, and lists the statements that would touch every row of their table. Answering No cancels the execution. Not flagged: table variables and #temp tables, a table restricted by an INNER JOIN on it, WHERE CURRENT OF, and statements inside a CREATE / ALTER PROCEDURE, FUNCTION or TRIGGER. A script that does not parse — including SQLCMD-mode scripts — is not checked."/>
+                                   Text="Parses the script with ScriptDom about 750 ms after you stop typing and underlines syntax errors. Documents over 1,000,000 characters are skipped. The squiggle tooltip shows the parser's message."/>
+
+                        <CheckBox x:Name="ChkLintEnabled" Content="Show lint warnings as you type"
+                                  Style="{StaticResource DarkCheck}" Margin="0,10,0,4"/>
+                        <TextBlock Style="{StaticResource DimLabel}"
+                                   Text="Runs the lint rules below over the parsed script and underlines findings as warnings. Lint stays silent while the script has syntax errors — the syntax squiggles already mark the real problem there. Documents over 1,000,000 characters are skipped."/>
+
+                        <TextBlock Style="{StaticResource SettingLabel}" Margin="0,10,0,2" Text="Enabled lint rules (untick to disable):"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="190">
+                            <WrapPanel x:Name="LintRulesPanel" Orientation="Horizontal"/>
+                        </ScrollViewer>
+
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Execution safety" Margin="0,18,0,6"/>
+
+                        <CheckBox x:Name="ChkUnsafeDmlGuard" Content="Confirm before executing unsafe UPDATE, DELETE, TRUNCATE or DROP"
+                                  Style="{StaticResource DarkCheck}"/>
+                        <TextBlock Style="{StaticResource DimLabel}"
+                                   Text="Checks the selection, or the whole script when nothing is selected, each time a query is executed, and lists UPDATE / DELETE without WHERE (touching every row), every TRUNCATE TABLE, and every DROP of a table, view, procedure, function, trigger, synonym, schema, database or index. Answering No cancels the execution. Not flagged: table variables and #temp tables, a table restricted by an INNER JOIN on it, WHERE CURRENT OF, ALTER TABLE DROP COLUMN, and statements inside a CREATE / ALTER PROCEDURE, FUNCTION or TRIGGER. A script that does not parse — including SQLCMD-mode scripts — is not checked."/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

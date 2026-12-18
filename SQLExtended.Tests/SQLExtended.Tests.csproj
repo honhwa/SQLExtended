@@ -62,6 +62,24 @@
     <Compile Include="..\SQLExtended\Qualify\ColumnListSlot.cs" Link="Qualify\ColumnListSlot.cs" />
   </ItemGroup>
 
+    <!-- Alias scope + rename: pure ScriptDom half, free of the VS editor so it is linkable here. -->
+    <ItemGroup>
+      <Compile Include="..\SQLExtended\Alias\AliasScope.cs" Link="Alias\AliasScope.cs" />
+      <Compile Include="..\SQLExtended\Alias\AliasRename.cs" Link="Alias\AliasRename.cs" />
+    </ItemGroup>
+
+    <!-- CRUD procedure generation: pure ScriptDom half, free of the cache and the shell so it is linkable here. -->
+    <ItemGroup>
+      <Compile Include="..\SQLExtended\Crud\CrudGenerator.cs" Link="Crud\CrudGenerator.cs" />
+    </ItemGroup>
+
+    <!-- Tab list core: persistence + search, free of DTE/WPF so it is linkable here. -->
+    <ItemGroup>
+      <Compile Include="..\SQLExtended\Tabs\TabModels.cs" Link="Tabs\TabModels.cs" />
+      <Compile Include="..\SQLExtended\Tabs\TabStore.cs" Link="Tabs\TabStore.cs" />
+      <Compile Include="..\SQLExtended\Tabs\TabSearch.cs" Link="Tabs\TabSearch.cs" />
+    </ItemGroup>
+
   <!-- Include IntelliSense source files for alias/context/signature tests -->
   <ItemGroup>
     <Compile Include="..\SQLExtended\IntelliSense\AliasResolver.cs" Link="IntelliSense\AliasResolver.cs" />
@@ -107,6 +125,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\SQLExtended\ResultsGrid\InFilterBuilder.cs" Link="ResultsGrid\InFilterBuilder.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\CsvBuilder.cs" Link="ResultsGrid\CsvBuilder.cs" />
     <Compile Include="..\SQLExtended\Definition\DefinitionScript.cs" Link="Definition\DefinitionScript.cs" />
     <Compile Include="..\SQLExtended\Align\ColumnAligner.cs" Link="Align\ColumnAligner.cs" />
   </ItemGroup>
@@ -233,6 +252,14 @@
   <ItemGroup>
     <Compile Include="..\SQLExtended\Monitoring\Performance\SqlBuildCatalog.cs" Link="Monitoring\Performance\SqlBuildCatalog.cs" />
     <Compile Include="..\SQLExtended\Monitoring\Performance\SqlBuildData.cs" Link="Monitoring\Performance\SqlBuildData.cs" />
+  </ItemGroup>
+
+  <!--
+    Live editor diagnostics: the ScriptDom-only half of the syntax checker and lint rules. The VS taggers that
+    publish these as squiggles stay in the extension project, the same split Rainbow uses.
+  -->
+  <ItemGroup>
+    <Compile Include="..\SQLExtended\EditorDiagnostics\Core\**\*.cs" Link="EditorDiagnostics\Core\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!--

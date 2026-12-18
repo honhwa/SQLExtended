@@ -353,6 +353,15 @@
         </Strings>
       </Button>
 
+      <!-- Generate CRUD Procedures — four procedures for the table under the caret, in a new query window -->
+      <Button guid="guidSsmsSchemaViewerCmdSet" id="GenerateCrudCommandId" priority="0x0135" type="Button">
+        <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedSearchGroup" />
+        <Strings>
+          <ButtonText>Generate CRUD Procedures</ButtonText>
+          <ToolTipText>Generate select, insert, update and delete procedures for the table under the caret</ToolTipText>
+        </Strings>
+      </Button>
+
       <!-- Schema Compare — opens the compare as a document-well tool window. No shortcut: SQL Prompt has none for it. -->
       <Button guid="guidSsmsSchemaViewerCmdSet" id="SchemaCompareCommandId" priority="0x0140" type="Button">
         <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedSearchGroup" />
@@ -564,6 +573,31 @@
         </Strings>
       </Button>
 
+      <!-- Tab list (Ctrl+K, Ctrl+T) and reopen last closed (Ctrl+Shift+T) -->
+      <Button guid="guidSsmsSchemaViewerCmdSet" id="TabListCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedServersGroup" />
+        <Strings>
+          <ButtonText>Tabs...</ButtonText>
+          <ToolTipText>Find any open or closed query window by name, server, database or SQL (Ctrl+K, Ctrl+T)</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidSsmsSchemaViewerCmdSet" id="ReopenLastTabCommandId" priority="0x0101" type="Button">
+        <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedServersGroup" />
+        <Strings>
+          <ButtonText>Reopen Last Closed Tab</ButtonText>
+          <ToolTipText>Reopen the most recently closed query window (Ctrl+Shift+T)</ToolTipText>
+        </Strings>
+      </Button>
+
+      <!-- Copy as CSV — the focused results grid as CSV, on the clipboard -->
+      <Button guid="guidSsmsSchemaViewerCmdSet" id="CopyAsCsvCommandId" priority="0x0106" type="Button">
+        <Parent guid="guidSsmsSchemaViewerCmdSet" id="ResultsGridContextGroup" />
+        <Strings>
+          <ButtonText>Copy as CSV</ButtonText>
+          <ToolTipText>Copy the results grid to the clipboard as CSV</ToolTipText>
+        </Strings>
+      </Button>
+
       <!-- Export to Excel — directly under SSMS's own "Save Results As..." (priority 0x0100 in IDG_SQLWB_SAVEPOPUP, read
            out of SQLEditors' Menus.ctmenu with VSCT.exe). SSMS also places that group on the Query menu, so the item shows
            there too; DynamicVisibility hides it, as Save Results As hides, when the window has no results grid. -->
@@ -603,6 +637,9 @@
       <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedGridGroup"/>
     </CommandPlacement>
     <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="CopyAsInFilterCommandId" priority="0x0115">
+      <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedGridGroup"/>
+    </CommandPlacement>
+    <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="CopyAsCsvCommandId" priority="0x0118">
       <Parent guid="guidSsmsSchemaViewerCmdSet" id="SQLExtendedGridGroup"/>
     </CommandPlacement>
     <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="ScriptResultsInsertCommandId" priority="0x0120">
@@ -662,6 +699,9 @@
       <Parent guid="guidSsmsSchemaViewerCmdSet" id="EditorContextToolsGroup"/>
     </CommandPlacement>
     <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="SchemaValidateCommandId" priority="0x0130">
+      <Parent guid="guidSsmsSchemaViewerCmdSet" id="EditorContextToolsGroup"/>
+    </CommandPlacement>
+    <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="GenerateCrudCommandId" priority="0x0135">
       <Parent guid="guidSsmsSchemaViewerCmdSet" id="EditorContextToolsGroup"/>
     </CommandPlacement>
     <CommandPlacement guid="guidSsmsSchemaViewerCmdSet" id="RefreshCacheCommandId" priority="0x0100">
@@ -938,6 +978,32 @@
                 editor="guidVSStd97"
                 key1="I"
                 mod1="Control Shift"/>
+
+    <!-- Ctrl+K, Ctrl+T: tab list. Ctrl+Shift+T: reopen last closed. Query-editor scope wins at the keyboard. -->
+    <KeyBinding guid="guidSsmsSchemaViewerCmdSet"
+                id="TabListCommandId"
+                editor="guidSqlQueryEditorScope"
+                key1="T"
+                mod1="Control"
+                key2="T"
+                mod2="Control"/>
+    <KeyBinding guid="guidSsmsSchemaViewerCmdSet"
+                id="TabListCommandId"
+                editor="guidVSStd97"
+                key1="T"
+                mod1="Control"
+                key2="T"
+                mod2="Control"/>
+    <KeyBinding guid="guidSsmsSchemaViewerCmdSet"
+                id="ReopenLastTabCommandId"
+                editor="guidSqlQueryEditorScope"
+                key1="T"
+                mod1="Control Shift"/>
+    <KeyBinding guid="guidSsmsSchemaViewerCmdSet"
+                id="ReopenLastTabCommandId"
+                editor="guidVSStd97"
+                key1="T"
+                mod1="Control Shift"/>
   </KeyBindings>
 
   <Symbols>
@@ -1003,12 +1069,16 @@
       <IDSymbol name="CheckForUpdatesCommandId" value="0x0800" />
       <IDSymbol name="ScriptLibraryCommandId" value="0x0900" />
       <IDSymbol name="SchemaValidateCommandId" value="0x0a00" />
+      <IDSymbol name="GenerateCrudCommandId" value="0x0a10" />
+      <IDSymbol name="TabListCommandId" value="0x0b10" />
+      <IDSymbol name="ReopenLastTabCommandId" value="0x0b11" />
       <IDSymbol name="ScriptResultsInsertCommandId" value="0x0c00" />
       <IDSymbol name="GridAggregatesCommandId" value="0x0c10" />
       <IDSymbol name="GridFindCommandId" value="0x0c20" />
       <IDSymbol name="GoToColumnCommandId" value="0x0c30" />
       <IDSymbol name="CopyAsInFilterCommandId" value="0x0c40" />
       <IDSymbol name="ExportToExcelCommandId" value="0x0c50" />
+      <IDSymbol name="CopyAsCsvCommandId" value="0x0c60" />
       <IDSymbol name="StatisticsCommandId" value="0x0d00" />
       <IDSymbol name="AgMonitorCommandId" value="0x0e00" />
       <IDSymbol name="PerfMonitorCommandId" value="0x0f00" />

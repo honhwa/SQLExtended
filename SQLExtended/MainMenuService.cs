@@ -63,6 +63,7 @@ internal static class MainMenuService
         ("SQL History", 0x0700),
         ("Script Library", 0x0900),
         ("Validate Schema References", 0x0a00),
+        ("Generate CRUD Procedures", 0x0a10),
         ("Schema Compare", 0x0f30),
         ("ScriptCast", 0x0f40),
         (null, 0),
@@ -71,6 +72,7 @@ internal static class MainMenuService
         ("Go to Column...", 0x0c30),
         ("Grid Aggregates", 0x0c10),
         ("Copy as IN Filter", 0x0c40),
+        ("Copy as CSV", 0x0c60),
         ("Script Results as INSERT", 0x0c00),
         ("Export to Excel...", 0x0c50),
         (null, 0),
@@ -88,6 +90,8 @@ internal static class MainMenuService
         (null, 0),
         // Servers and connections
         ("Environment Tabs...", 0x0505),
+        ("Tabs...", 0x0b10),
+        ("Reopen Last Closed Tab", 0x0b11),
         ("Regroup Servers Now", 0x0b00),
         (null, 0),
         // Settings
