@@ -25,6 +25,7 @@ public partial class SQLExtendedSettingsDialog : Window
 {
     private SQLExtendedSettings _settings;
     private bool _isLoading;
+    private bool _applyingLanguage;
     private UILanguageOption _languageAtOpen;
 
     /// <summary>
@@ -55,7 +56,6 @@ public partial class SQLExtendedSettingsDialog : Window
         _languageAtOpen = _settings.Language;
         ApplyLanguage();
         Loaded += (_, _) => ApplyLanguage(); // the constructor pass walks the logical tree; this catches templated parts
-        Tabs.SelectionChanged += (_, _) => ApplyLanguage();
         Closing += (_, _) =>
         {
             if (DialogResult != true) Loc.SetLanguage(_languageAtOpen.ToCatalogueLanguage());
@@ -95,15 +95,23 @@ public partial class SQLExtendedSettingsDialog : Window
 
     private void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoading || CboLanguage.SelectedIndex < 0) return;
+        if (_isLoading || _applyingLanguage || CboLanguage.SelectedIndex < 0) return;
 
-        ReadSettingsFromUI(); // keep edits made before the switch when generated controls are rebuilt
-        Loc.SetLanguage(((UILanguageOption)CboLanguage.SelectedIndex).ToCatalogueLanguage());
-        LoadLintRules(); // these captions are built in code, so rebuild them in the new language
-        LoadCommentSchemes();
-        LoadShortcuts();
-        ApplyLanguage();
-        RefreshStatusTexts();
+        _applyingLanguage = true;
+        try
+        {
+            ReadSettingsFromUI(); // keep edits made before the switch when generated controls are rebuilt
+            Loc.SetLanguage(((UILanguageOption)CboLanguage.SelectedIndex).ToCatalogueLanguage());
+            LoadLintRules(); // these captions are built in code, so rebuild them in the new language
+            LoadCommentSchemes();
+            LoadShortcuts();
+            ApplyLanguage();
+            RefreshStatusTexts();
+        }
+        finally
+        {
+            _applyingLanguage = false;
+        }
     }
 
     /// <summary>The comment scheme combo's wrapper objects show their localized display name, so rebuild them on a switch.</summary>
@@ -179,14 +187,20 @@ public partial class SQLExtendedSettingsDialog : Window
         }
         if (element is DataGrid grid)
         {
-            foreach (DataGridColumn column in grid.Columns)
+            foreach (DataGridColumn column in grid.Columns.ToList())
                 TranslateProperty(column, DataGridColumn.HeaderProperty);
         }
 
         if (element is not FrameworkElement && element is not FrameworkContentElement)
             return;
 
+        // Snapshot both collections: setting a caption (Run.Text, a ComboBox item, a grid header) can make WPF
+        // rebuild the very enumeration we are walking, which throws "Collection was modified".
+        var children = new List<object>();
         foreach (object child in LogicalTreeHelper.GetChildren(element))
+            children.Add(child);
+
+        foreach (object child in children)
         {
             if (child is DependencyObject dependencyChild)
                 TranslateElement(dependencyChild);
@@ -195,7 +209,7 @@ public partial class SQLExtendedSettingsDialog : Window
 
     private void TranslateInlines(InlineCollection inlines)
     {
-        foreach (Inline inline in inlines)
+        foreach (Inline inline in inlines.ToList())
         {
             if (inline is Run run)
                 TranslateProperty(run, Run.TextProperty);
