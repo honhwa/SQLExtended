@@ -19,6 +19,7 @@ public partial class SchemaDialog : Window
     private readonly string _objectName;
     private string _connectionString;
     private readonly string _highlightTerm;
+    private readonly string _initialScript;
 
     public SchemaDialog(string objectName, string schemaScript, string connectionString = null, string highlightTerm = null)
     {
@@ -27,6 +28,7 @@ public partial class SchemaDialog : Window
         _objectName = objectName;
         _connectionString = connectionString;
         _highlightTerm = highlightTerm;
+        _initialScript = schemaScript;
 
         ObjectNameHeader.Text = objectName;
         Title = $"Schema: {objectName}";
@@ -34,10 +36,14 @@ public partial class SchemaDialog : Window
         RestoreSize();
 
         InitializeSyntaxHighlighting();
-        ApplyScript(schemaScript);
 
+        // AvalonEdit hosts its TextArea in a template. Inside a TabControl that template is not
+        // guaranteed to be applied while the window is still being constructed; writing Text before
+        // the editor has a visual tree leaves a fully populated document with no painted lines — the
+        // Copy button works but the pane is blank. Apply the script once the tab content is realized.
         Loaded += (s, e) =>
         {
+            ApplyScript(_initialScript);
             SchemaTextBox.Focus();
             HighlightTerm(_highlightTerm);
         };
@@ -109,6 +115,11 @@ public partial class SchemaDialog : Window
 
     private void ApplyScript(string schemaScript)
     {
+        // A tab whose content has never been realized has no TextArea to paint into. Force the
+        // Schema tab to be current and its editor template to exist before writing the document.
+        SchemaTabs.SelectedItem = SchemaTab;
+        SchemaTextBox.ApplyTemplate();
+
         SchemaTextBox.Text = schemaScript ?? "";
 
         bool isTable = TempTableScriptBuilder.IsTableScript(schemaScript);
@@ -118,14 +129,17 @@ public partial class SchemaDialog : Window
         {
             string tableName = TempTableScriptBuilder.ExtractObjectName(_objectName);
             var settings = SQLExtendedSettings.Load();
+            TempTableTextBox.ApplyTemplate();
             TempTableTextBox.Text = TempTableScriptBuilder.Build(schemaScript, tableName, settings.TempTableDropIfExists);
         }
         else
         {
             TempTableTextBox.Text = "";
-            if (SchemaTabs.SelectedItem == TempTableTab)
-                SchemaTabs.SelectedItem = SchemaTab;
         }
+
+        SchemaTextBox.UpdateLayout();
+        SchemaTextBox.ScrollToHome();
+        SchemaTextBox.TextArea.TextView.Redraw();
     }
 
     private void InitializeSyntaxHighlighting()

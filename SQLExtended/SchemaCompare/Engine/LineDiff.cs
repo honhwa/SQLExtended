@@ -5,60 +5,6 @@ using System.Text.RegularExpressions;
 
 namespace SQLExtended.SchemaCompare.Engine;
 
-public enum DiffRowKind
-{
-    Equal,
-
-    /// <summary>A line on each side, paired as a change; <see cref="DiffRow.LeftSpans"/>/<see cref="DiffRow.RightSpans"/> mark the words that differ.</summary>
-    Changed,
-
-    /// <summary>A line only on the left; the right shows a filler line.</summary>
-    LeftOnly,
-
-    /// <summary>A line only on the right; the left shows a filler line.</summary>
-    RightOnly,
-}
-
-/// <summary>A changed range within one line (start, length), in characters.</summary>
-public struct Span
-{
-    public Span(int start, int length)
-    {
-        Start = start;
-        Length = length;
-    }
-
-    public int Start { get; }
-    public int Length { get; }
-}
-
-/// <summary>One row of the side-by-side view: a line on each side, or a line on one side and a filler on the other.</summary>
-public sealed class DiffRow
-{
-    public DiffRowKind Kind { get; set; }
-
-    /// <summary>Index into the left lines, or -1 for a filler.</summary>
-    public int Left { get; set; } = -1;
-
-    public int Right { get; set; } = -1;
-
-    public List<Span> LeftSpans { get; } = new();
-
-    public List<Span> RightSpans { get; } = new();
-}
-
-public sealed class DiffResult
-{
-    public string[] LeftLines { get; set; }
-    public string[] RightLines { get; set; }
-    public List<DiffRow> Rows { get; } = new();
-
-    /// <summary>First row of each block of differences, for next/previous navigation.</summary>
-    public List<int> HunkStarts { get; } = new();
-
-    public bool HasDifferences => HunkStarts.Count > 0;
-}
-
 /// <summary>
 /// Myers' O(ND) diff over lines, aligned into side-by-side rows, with a second word-level pass over each pair of
 /// changed lines. Line equality goes through a key function, so "ignore case" and "ignore whitespace" decide what

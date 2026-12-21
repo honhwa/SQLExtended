@@ -573,7 +573,15 @@ public partial class SqlSearchControl : UserControl
         // The object being loaded - on a column match that is the table, not the matched column.
         PreviewHeader.Text = $"{displayName} \u2014 loading...";
         PreviewHeader.SetResourceReference(ForegroundProperty, "SqlxHeading");
-        PreviewEditor.Text = "";
+        // Never leave the pane literally blank while the script is fetched: a blank pane and a
+        // fetch that never came back are indistinguishable, which is what made this bug silent.
+        // The editor lives in a TabItem; force that content to realize before writing to it.
+        PreviewTabs.SelectedItem = SchemaTab;
+        PreviewEditor.ApplyTemplate();
+        PreviewEditor.Text = "-- Loading schema...";
+        PreviewEditor.UpdateLayout();
+        PreviewEditor.ScrollToHome();
+        PreviewEditor.TextArea.TextView.Redraw();
         TempTableEditor.Text = "";
 
         string targetConnStr = ConnectionHelper.GetConnectionStringForDatabase(vm.ConnectionString, vm.DatabaseName);
@@ -688,7 +696,10 @@ public partial class SqlSearchControl : UserControl
 
         _searchHighlighter.SearchTerm = isError ? null : SearchTextBox.Text?.Trim();
         _searchHighlighter.WholeWord = MatchWholeWordCheck.IsChecked == true;
+        PreviewTabs.SelectedItem = SchemaTab;
+        PreviewEditor.ApplyTemplate();
         PreviewEditor.Text = text ?? "";
+        PreviewEditor.UpdateLayout();
         PreviewEditor.ScrollToHome();
         PreviewEditor.TextArea.TextView.Redraw();
     }

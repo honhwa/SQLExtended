@@ -12,20 +12,6 @@ using System.Threading.Tasks;
 namespace SQLExtended.IntelliSense;
 
 /// <summary>
-/// MEF-exported provider for the SQL completion item manager. Runs before the
-/// default so our ranking takes precedence for SQL buffers.
-/// </summary>
-[Export(typeof(IAsyncCompletionItemManagerProvider))]
-[Name("SQLExtended SQL Completion Item Manager")]
-[ContentType("SQL")]
-[Order(Before = "default")]
-internal sealed class SqlCompletionItemManagerProvider : IAsyncCompletionItemManagerProvider
-{
-    public IAsyncCompletionItemManager GetOrCreate(ITextView textView)
-        => textView.Properties.GetOrCreateSingletonProperty(() => new SqlCompletionItemManager());
-}
-
-/// <summary>
 /// Filters and ranks completion items with a preference for exact object-name
 /// matches. Without this, when typing "TimesheetItem" both "TimesheetItem" and
 /// "TimesheetItem_BU" score as substring matches and the default item manager

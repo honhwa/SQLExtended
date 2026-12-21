@@ -3,13 +3,6 @@ using System.Collections.Generic;
 
 namespace SQLExtended.Cache.Models;
 
-/// <summary>A count of cached objects of one display category (e.g. "Tables", "Views").</summary>
-internal sealed class ObjectTypeCount
-{
-    public string Label { get; set; }
-    public int Count { get; set; }
-}
-
 /// <summary>
 /// A point-in-time view of one cached database on one server, used by the
 /// Schema Cache tool window to show what the shared cache currently holds.

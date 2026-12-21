@@ -424,7 +424,7 @@ public partial class FormatterOptionsDialog : Window
     {
         // Infer from the options currently on screen, not from a stale copy.
         ReadOptionsFromUI();
-        var window = new MatchStyleWindow(_options) { Owner = this };
+        var window = new Formatting.Ui.MatchStyleWindow(_options) { Owner = this };
         if (window.ShowDialog() != true || window.ResultOptions == null)
             return;
 

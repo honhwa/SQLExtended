@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using SQLExtended.SchemaCompare.UI;
 using SQLExtended.Theme;
 
 namespace SQLExtended.SchemaCompare.Shell;

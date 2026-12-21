@@ -2,7 +2,6 @@ using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using SQLExtended.Cache.Models;
-using SQLExtended.Crud;
 using SQLExtended.Settings;
 using System;
 using System.Collections.Generic;

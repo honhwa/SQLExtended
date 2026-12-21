@@ -61,7 +61,7 @@ internal sealed class FormatWithCommand
         ThreadHelper.ThrowIfNotOnUIThread();
 
         // The dialog is shown first, before the text is read: nothing about the window changes while it is open.
-        var window = new FormatWithWindow();
+        var window = new Formatting.Ui.FormatWithWindow();
         if (window.ShowDialog() != true || window.Chosen == null)
             return;
 

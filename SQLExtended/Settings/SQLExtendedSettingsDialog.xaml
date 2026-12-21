@@ -197,6 +197,27 @@
         <!-- Tab control -->
         <TabControl x:Name="Tabs" Grid.Row="0" Style="{StaticResource NavTabs}">
 
+            <!-- ===== General Tab ===== -->
+            <TabItem Header="General">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Language" Margin="0,4,0,6"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Style="{StaticResource SettingLabel}" Text="Display language:" Width="150"/>
+                            <ComboBox x:Name="CboLanguage" Width="240"
+                                      SelectionChanged="Language_SelectionChanged">
+                                <ComboBoxItem Content="Auto (follow SSMS)"/>
+                                <ComboBoxItem Content="English"/>
+                                <ComboBoxItem Content="Simplified Chinese"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource DimLabel}"
+                                   Text="Auto follows the SSMS language pack. Choosing English or Simplified Chinese overrides it. Already-open tool windows refresh when reopened; a restart of SSMS applies the language everywhere."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ===== IntelliSense Tab ===== -->
             <TabItem Header="IntelliSense">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,8">

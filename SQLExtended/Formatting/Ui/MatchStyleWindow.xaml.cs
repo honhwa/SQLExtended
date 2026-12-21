@@ -1,8 +1,7 @@
-using SQLExtended.Formatting;
 using System.Linq;
 using System.Windows;
 
-namespace SQLExtended;
+namespace SQLExtended.Formatting.Ui;
 
 /// <summary>
 /// Match my style: the user pastes SQL in their own layout, the learner infers a profile, and the

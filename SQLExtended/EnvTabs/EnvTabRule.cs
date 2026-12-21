@@ -5,26 +5,6 @@ using System.Text.RegularExpressions;
 
 namespace SQLExtended.EnvTabs;
 
-/// <summary>How a rule's server/database patterns are interpreted.</summary>
-public enum EnvTabMatchMode
-{
-    /// <summary>Shell-style wildcards: <c>*</c> for any run, <c>?</c> for one character. The default.</summary>
-    Wildcard,
-
-    /// <summary>The pattern is a .NET regular expression, applied case-insensitively.</summary>
-    Regex,
-}
-
-/// <summary>What an auto-created rule keys on when the user connects somewhere unmapped.</summary>
-public enum EnvTabGrouping
-{
-    /// <summary>One rule (one colour, one caption) per server, whatever database is selected.</summary>
-    Server,
-
-    /// <summary>One rule per server + database pair.</summary>
-    ServerAndDatabase,
-}
-
 /// <summary>
 /// One environment rule: "connections matching this server/database look like <i>this</i>".
 ///

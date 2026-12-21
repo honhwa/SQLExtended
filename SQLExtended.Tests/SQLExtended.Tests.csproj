@@ -174,6 +174,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\SQLExtended\Localization\Loc.cs" Link="Localization\Loc.cs" />
+    <Compile Include="..\SQLExtended\Settings\UILanguageOption.cs" Link="Settings\UILanguageOption.cs" />
     <EmbeddedResource Include="..\SQLExtended\Localization\en.json" Link="Localization\en.json">
       <LogicalName>SQLExtended.Localization.en.json</LogicalName>
     </EmbeddedResource>
@@ -349,6 +350,139 @@
     <Compile Include="..\SQLExtended\Validation\ModuleLocalNameScanner.cs" Link="Validation\ModuleLocalNameScanner.cs" />
     <Compile Include="..\SQLExtended\Validation\Models\ValidationIssue.cs" Link="Validation\Models\ValidationIssue.cs" />
     <Compile Include="..\SQLExtended\Validation\ValidationIgnoreList.cs" Link="Validation\ValidationIgnoreList.cs" />
+  </ItemGroup>
+
+
+  <!-- Types split out of the linked files above into their own files (one type per file),
+       plus the incremental-refresh definition merge used by the search tests. -->
+  <ItemGroup>
+    <Compile Include="..\SQLExtended\Cache\Models\CachedObject.cs" Link="Cache\Models\CachedObject.cs" />
+    <Compile Include="..\SQLExtended\Cache\IncrementalRefreshMerge.cs" Link="Cache\IncrementalRefreshMerge.cs" />
+    <Compile Include="..\SQLExtended\Alias\AliasBinding.cs" Link="Alias\AliasBinding.cs" />
+    <Compile Include="..\SQLExtended\Alias\AliasRenameReject.cs" Link="Alias\AliasRenameReject.cs" />
+    <Compile Include="..\SQLExtended\Alias\AliasRenameResult.cs" Link="Alias\AliasRenameResult.cs" />
+    <Compile Include="..\SQLExtended\Alias\AliasTextEdit.cs" Link="Alias\AliasTextEdit.cs" />
+    <Compile Include="..\SQLExtended\Alias\ScopeNode.cs" Link="Alias\ScopeNode.cs" />
+    <Compile Include="..\SQLExtended\Align\AlignResult.cs" Link="Align\AlignResult.cs" />
+    <Compile Include="..\SQLExtended\Comments\CommentMarkKind.cs" Link="Comments\CommentMarkKind.cs" />
+    <Compile Include="..\SQLExtended\Comments\CommentScheme.cs" Link="Comments\CommentScheme.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudColumn.cs" Link="Crud\CrudColumn.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudKind.cs" Link="Crud\CrudKind.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudOptions.cs" Link="Crud\CrudOptions.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudResult.cs" Link="Crud\CrudResult.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudTable.cs" Link="Crud\CrudTable.cs" />
+    <Compile Include="..\SQLExtended\Decryption\DacEndpoint.cs" Link="Decryption\DacEndpoint.cs" />
+    <Compile Include="..\SQLExtended\Definition\DefinitionScriptMode.cs" Link="Definition\DefinitionScriptMode.cs" />
+    <Compile Include="..\SQLExtended\Diagnostics\DiagnosticLevel.cs" Link="Diagnostics\DiagnosticLevel.cs" />
+    <Compile Include="..\SQLExtended\Diagnostics\DiagnosticLogEntry.cs" Link="Diagnostics\DiagnosticLogEntry.cs" />
+    <Compile Include="..\SQLExtended\Diagnostics\DiagnosticLogEventArgs.cs" Link="Diagnostics\DiagnosticLogEventArgs.cs" />
+    <Compile Include="..\SQLExtended\EnvTabs\EnvTabGroup.cs" Link="EnvTabs\EnvTabGroup.cs" />
+    <Compile Include="..\SQLExtended\EnvTabs\EnvTabGrouping.cs" Link="EnvTabs\EnvTabGrouping.cs" />
+    <Compile Include="..\SQLExtended\EnvTabs\EnvTabMatchMode.cs" Link="EnvTabs\EnvTabMatchMode.cs" />
+    <Compile Include="..\SQLExtended\Execution\CurrentStatementResult.cs" Link="Execution\CurrentStatementResult.cs" />
+    <Compile Include="..\SQLExtended\Export\ExportLayout.cs" Link="Export\ExportLayout.cs" />
+    <Compile Include="..\SQLExtended\Export\PermissionRow.cs" Link="Export\PermissionRow.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\AlterClause.cs" Link="IntelliSense\AlterClause.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\DbccCommand.cs" Link="IntelliSense\DbccCommand.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\KeywordContext.cs" Link="IntelliSense\KeywordContext.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\SqlArgKind.cs" Link="IntelliSense\SqlArgKind.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\SqlArgSuggestion.cs" Link="IntelliSense\SqlArgSuggestion.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\SqlBuiltInFunction.cs" Link="IntelliSense\SqlBuiltInFunction.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\SqlKeyword.cs" Link="IntelliSense\SqlKeyword.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgAutoSeedRow.cs" Link="Monitoring\AlwaysOn\AgAutoSeedRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgEventRow.cs" Link="Monitoring\AlwaysOn\AgEventRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgIssueRow.cs" Link="Monitoring\AlwaysOn\AgIssueRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgIssueSeverity.cs" Link="Monitoring\AlwaysOn\AgIssueSeverity.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgSnapshot.cs" Link="Monitoring\AlwaysOn\AgSnapshot.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgThresholds.cs" Link="Monitoring\AlwaysOn\AgThresholds.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgThroughputRow.cs" Link="Monitoring\AlwaysOn\AgThroughputRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgTransportRow.cs" Link="Monitoring\AlwaysOn\AgTransportRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\MonitorPlan.cs" Link="Monitoring\MonitorPlan.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfQueryMetric.cs" Link="Monitoring\Performance\PerfQueryMetric.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfRequestRow.cs" Link="Monitoring\Performance\PerfRequestRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfServerInfo.cs" Link="Monitoring\Performance\PerfServerInfo.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfSnapshot.cs" Link="Monitoring\Performance\PerfSnapshot.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfVitals.cs" Link="Monitoring\Performance\PerfVitals.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlBuildKind.cs" Link="Monitoring\Performance\SqlBuildKind.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlBuildMatch.cs" Link="Monitoring\Performance\SqlBuildMatch.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlServerRelease.cs" Link="Monitoring\Performance\SqlServerRelease.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplAgentRow.cs" Link="Monitoring\Replication\ReplAgentRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplAgentType.cs" Link="Monitoring\Replication\ReplAgentType.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplErrorRow.cs" Link="Monitoring\Replication\ReplErrorRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplIssueRow.cs" Link="Monitoring\Replication\ReplIssueRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplIssueSeverity.cs" Link="Monitoring\Replication\ReplIssueSeverity.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplSnapshot.cs" Link="Monitoring\Replication\ReplSnapshot.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplThresholds.cs" Link="Monitoring\Replication\ReplThresholds.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplTracerRow.cs" Link="Monitoring\Replication\ReplTracerRow.cs" />
+    <Compile Include="..\SQLExtended\Qualify\ColumnListKind.cs" Link="Qualify\ColumnListKind.cs" />
+    <Compile Include="..\SQLExtended\Qualify\ColumnPickerItem.cs" Link="Qualify\ColumnPickerItem.cs" />
+    <Compile Include="..\SQLExtended\Qualify\ColumnQualifierResult.cs" Link="Qualify\ColumnQualifierResult.cs" />
+    <Compile Include="..\SQLExtended\Qualify\QualifierTableName.cs" Link="Qualify\QualifierTableName.cs" />
+    <Compile Include="..\SQLExtended\Qualify\StarColumn.cs" Link="Qualify\StarColumn.cs" />
+    <Compile Include="..\SQLExtended\Qualify\StarExpansionResult.cs" Link="Qualify\StarExpansionResult.cs" />
+    <Compile Include="..\SQLExtended\Qualify\StarListLayout.cs" Link="Qualify\StarListLayout.cs" />
+    <Compile Include="..\SQLExtended\Rainbow\RainbowKind.cs" Link="Rainbow\RainbowKind.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridColumnAggregate.cs" Link="ResultsGrid\Aggregates\GridColumnAggregate.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\Columns\GridColumnEntry.cs" Link="ResultsGrid\Columns\GridColumnEntry.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\CsvOptions.cs" Link="ResultsGrid\CsvOptions.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\Find\IGridCellSource.cs" Link="ResultsGrid\Find\IGridCellSource.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\ResultGridData.cs" Link="ResultsGrid\ResultGridData.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\XlsxWriteResult.cs" Link="ResultsGrid\XlsxWriteResult.cs" />
+    <Compile Include="..\SQLExtended\Safety\UnsafeDmlFinding.cs" Link="Safety\UnsafeDmlFinding.cs" />
+    <Compile Include="..\SQLExtended\Safety\UnsafeDmlResult.cs" Link="Safety\UnsafeDmlResult.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\CastListServer.cs" Link="ScriptCast\CastListServer.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\DatabaseResults.cs" Link="ScriptCast\DatabaseResults.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\MergedResultSet.cs" Link="ScriptCast\MergedResultSet.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\ResultSetCapture.cs" Link="ScriptCast\ResultSetCapture.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\ScriptBatch.cs" Link="ScriptCast\ScriptBatch.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\ScriptChangeReport.cs" Link="ScriptCast\ScriptChangeReport.cs" />
+    <Compile Include="..\SQLExtended\Snippets\PlaceholderInfo.cs" Link="Snippets\PlaceholderInfo.cs" />
+    <Compile Include="..\SQLExtended\Snippets\SqlSnippet.cs" Link="Snippets\SqlSnippet.cs" />
+    <Compile Include="..\SQLExtended\Tabs\TabMatch.cs" Link="Tabs\TabMatch.cs" />
+    <Compile Include="..\SQLExtended\Tabs\TabMatchSpan.cs" Link="Tabs\TabMatchSpan.cs" />
+    <Compile Include="..\SQLExtended\Validation\Models\IssueSeverity.cs" Link="Validation\Models\IssueSeverity.cs" />
+    <Compile Include="..\SQLExtended\Validation\Models\RawDependency.cs" Link="Validation\Models\RawDependency.cs" />
+    <Compile Include="..\SQLExtended\Validation\Models\ReferenceKind.cs" Link="Validation\Models\ReferenceKind.cs" />
+    <Compile Include="..\SQLExtended\Alias\DeclData.cs" Link="Alias\DeclData.cs" />
+    <Compile Include="..\SQLExtended\Alias\RefData.cs" Link="Alias\RefData.cs" />
+    <Compile Include="..\SQLExtended\Crud\CrudProcedure.cs" Link="Crud\CrudProcedure.cs" />
+    <Compile Include="..\SQLExtended\IntelliSense\BuiltInParam.cs" Link="IntelliSense\BuiltInParam.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgClusterInfo.cs" Link="Monitoring\AlwaysOn\AgClusterInfo.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgClusterMemberRow.cs" Link="Monitoring\AlwaysOn\AgClusterMemberRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgClusterNetworkRow.cs" Link="Monitoring\AlwaysOn\AgClusterNetworkRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgClusterNodeRow.cs" Link="Monitoring\AlwaysOn\AgClusterNodeRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgDatabaseRow.cs" Link="Monitoring\AlwaysOn\AgDatabaseRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgGroupRow.cs" Link="Monitoring\AlwaysOn\AgGroupRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgListenerRow.cs" Link="Monitoring\AlwaysOn\AgListenerRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgReplicaRow.cs" Link="Monitoring\AlwaysOn\AgReplicaRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgRoutingRow.cs" Link="Monitoring\AlwaysOn\AgRoutingRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\AlwaysOn\AgSeedingRow.cs" Link="Monitoring\AlwaysOn\AgSeedingRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfBlockingRow.cs" Link="Monitoring\Performance\PerfBlockingRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfFileRow.cs" Link="Monitoring\Performance\PerfFileRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfQueryRow.cs" Link="Monitoring\Performance\PerfQueryRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfServerPropertyRow.cs" Link="Monitoring\Performance\PerfServerPropertyRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\PerfWaitRow.cs" Link="Monitoring\Performance\PerfWaitRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlServerBuild.cs" Link="Monitoring\Performance\SqlServerBuild.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlSupportPhase.cs" Link="Monitoring\Performance\SqlSupportPhase.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplPublicationRow.cs" Link="Monitoring\Replication\ReplPublicationRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplPublisherDatabaseRow.cs" Link="Monitoring\Replication\ReplPublisherDatabaseRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplRole.cs" Link="Monitoring\Replication\ReplRole.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplRunStatus.cs" Link="Monitoring\Replication\ReplRunStatus.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplSubscriberDatabaseRow.cs" Link="Monitoring\Replication\ReplSubscriberDatabaseRow.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplSubscriptionRow.cs" Link="Monitoring\Replication\ReplSubscriptionRow.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\MergedRow.cs" Link="ScriptCast\MergedRow.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\ResultColumn.cs" Link="ScriptCast\ResultColumn.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Performance\SqlVersion.cs" Link="Monitoring\Performance\SqlVersion.cs" />
+    <Compile Include="..\SQLExtended\Alias\AliasScopeAnalyzer.cs" Link="Alias\AliasScopeAnalyzer.cs" />
+    <Compile Include="..\SQLExtended\Decryption\DacUnavailableException.cs" Link="Decryption\DacUnavailableException.cs" />
+    <Compile Include="..\SQLExtended\Export\SchemaExportOptions.cs" Link="Export\SchemaExportOptions.cs" />
+    <Compile Include="..\SQLExtended\Export\SecurityIndex.cs" Link="Export\SecurityIndex.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplValueParser.cs" Link="Monitoring\Replication\ReplValueParser.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridAggregateAccumulator.cs" Link="ResultsGrid\Aggregates\GridAggregateAccumulator.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridAggregateFormat.cs" Link="ResultsGrid\Aggregates\GridAggregateFormat.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\CastListFormatException.cs" Link="ScriptCast\CastListFormatException.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\CastListSerializer.cs" Link="ScriptCast\CastListSerializer.cs" />
+    <Compile Include="..\SQLExtended\ScriptCast\CastServerName.cs" Link="ScriptCast\CastServerName.cs" />
   </ItemGroup>
 
 </Project>

@@ -46,7 +46,9 @@ the grid ones. Shortcuts can be changed under **Tools → Options → Keyboard**
 
 Settings live under **SQLExtended Settings…**, where most features can be switched off, plus a
 Diagnostics tab with an in-session log, since almost every failure in an SSMS extension has to be
-swallowed rather than thrown.
+swallowed rather than thrown. The **General** tab sets the caption language to Auto (follow the SSMS
+language pack), English or 简体中文; the choice is saved and applies to the settings dialog and other
+localised surfaces (other open windows refresh when reopened).
 
 ## Install
 

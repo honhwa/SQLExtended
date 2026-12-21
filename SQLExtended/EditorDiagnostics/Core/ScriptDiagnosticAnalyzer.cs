@@ -6,21 +6,6 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace SQLExtended.EditorDiagnostics;
 
-/// <summary>The result of parsing a script once: syntax errors, and lint warnings when there are none.</summary>
-public sealed class ScriptDiagnosticAnalysis
-{
-    public IReadOnlyList<SqlDiagnostic> SyntaxErrors { get; }
-    public IReadOnlyList<SqlDiagnostic> LintDiagnostics { get; }
-
-    public bool HasSyntaxErrors => SyntaxErrors.Count > 0;
-
-    public ScriptDiagnosticAnalysis(IReadOnlyList<SqlDiagnostic> syntaxErrors, IReadOnlyList<SqlDiagnostic> lintDiagnostics)
-    {
-        SyntaxErrors = syntaxErrors ?? Array.Empty<SqlDiagnostic>();
-        LintDiagnostics = lintDiagnostics ?? Array.Empty<SqlDiagnostic>();
-    }
-}
-
 /// <summary>
 /// The pure editor diagnostics engine: ScriptDom parse for syntax errors (with TSql170, the same grammar the
 /// formatter and statement finder use) and the twenty lint rules when the script parses cleanly.

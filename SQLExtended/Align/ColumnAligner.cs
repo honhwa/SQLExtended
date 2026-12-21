@@ -4,14 +4,6 @@ using System.Text;
 
 namespace SQLExtended.Align;
 
-/// <summary>What <see cref="ColumnAligner.Align"/> did: the new text, and how many lines it moved a token on.</summary>
-public sealed class AlignResult
-{
-    public string Text { get; internal set; }
-    public int LinesAligned { get; internal set; }
-    public bool Changed { get; internal set; }
-}
-
 /// <summary>
 /// Align On (issue #8): pads the selected lines so a token — <c>AS</c>, <c>ON</c>, <c>=</c>, <c>--</c>, anything typed —
 /// starts in the same column on every line that has it. A text pass, not the formatter: it works on SQL that does not

@@ -7,29 +7,6 @@ using Microsoft.SqlServer.Management.UI.Grid;
 
 namespace SQLExtended.ResultsGrid.Aggregates;
 
-/// <summary>Why a read produced nothing, so the pane can say which of the three it was.</summary>
-internal enum GridSelectionStatus
-{
-    Ok,
-    /// <summary>No grid, or nothing selected in it.</summary>
-    NoSelection,
-    /// <summary>The selection is larger than the configured cell cap. Nothing is computed — see the
-    /// class remarks on <see cref="GridSelectionReader"/>.</summary>
-    TooLarge
-}
-
-internal sealed class GridSelectionRead
-{
-    public GridSelectionStatus Status { get; set; }
-    public GridAggregateResult Result { get; set; }
-
-    /// <summary>Cells the selection covers, counted before the cap is applied — so a "too large"
-    /// message can name the real size.</summary>
-    public long SelectedCells { get; set; }
-
-    public int SelectedColumns { get; set; }
-}
-
 /// <summary>
 /// Turns a results grid's current selection into aggregates.
 ///

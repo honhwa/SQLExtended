@@ -23,9 +23,9 @@ namespace SQLExtended.Localization;
 /// applies it, so <c>UnsetValue</c> clears the binding that was just installed.
 /// </para>
 /// <para>
-/// Consequence: text is fixed when the window is loaded. The language comes from the shell's UI culture and
-/// there is no switch in the product, so nothing changes under a loaded window; this note exists so nobody
-/// re-introduces the Binding and takes the shell down with it.
+/// Consequence: text is fixed when the window is loaded. A language switch therefore takes effect in windows
+/// opened afterwards; windows that support switching in place (the settings dialog) re-apply their own captions
+/// explicitly. This note exists so nobody re-introduces the Binding and takes the shell down with it.
 /// </para>
 /// </remarks>
 [MarkupExtensionReturnType(typeof(string))]

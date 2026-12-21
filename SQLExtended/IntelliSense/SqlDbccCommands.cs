@@ -4,26 +4,6 @@ using System.Collections.Generic;
 namespace SQLExtended.IntelliSense;
 
 /// <summary>
-/// Describes a DBCC (Database Console Command) for IntelliSense completion: its name,
-/// category, a concise syntax hint, and a one-line description.
-/// </summary>
-internal sealed class DbccCommand
-{
-    public DbccCommand(string name, string category, string syntax, string description)
-    {
-        Name = name;
-        Category = category;
-        Syntax = syntax;
-        Description = description;
-    }
-
-    public string Name { get; }
-    public string Category { get; }
-    public string Syntax { get; }
-    public string Description { get; }
-}
-
-/// <summary>
 /// Catalog of DBCC commands, offered after the user types "DBCC ". Covers the
 /// documented validation, maintenance, informational, and miscellaneous commands,
 /// plus a few widely-used undocumented ones (PAGE, IND, LOG, …).

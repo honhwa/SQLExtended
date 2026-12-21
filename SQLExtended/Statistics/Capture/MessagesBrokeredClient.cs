@@ -236,29 +236,3 @@ internal sealed class MessagesBrokeredClient : IDisposable
         return null;
     }
 }
-
-/// <summary>
-/// Sentinel raised inside <see cref="MessagesBrokeredClient.CreateAsync"/> when no SQL editor is active or the moniker
-/// lookup fails. <see cref="MessagesTabReader"/> catches this specifically and maps it to
-/// <see cref="MessagesCaptureStatus.NoActiveWindow"/>.
-/// </summary>
-internal sealed class NoActiveEditorException : Exception
-{
-    public NoActiveEditorException(string message) : base(message) { }
-    public NoActiveEditorException(string message, Exception inner) : base(message, inner) { }
-}
-
-/// <summary>One page of Messages-pane text, plus the total length so the reader knows when to stop paging.</summary>
-internal readonly struct MessagesSegment
-{
-    public string Content { get; }
-    public int StartPosition { get; }
-    public int TotalLength { get; }
-
-    public MessagesSegment(string content, int startPosition, int totalLength)
-    {
-        Content = content ?? string.Empty;
-        StartPosition = startPosition;
-        TotalLength = totalLength;
-    }
-}

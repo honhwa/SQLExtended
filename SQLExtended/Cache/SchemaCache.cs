@@ -213,11 +213,13 @@ internal sealed class SchemaCache : ISchemaCache, IDisposable
                     obj.ConnectionKey = connKey;
                     obj.DatabaseName = database;
 
-                    // Replace or add the object
+                    // Replace or add the object. A DDL-tick refresh reads sys.objects only, so a
+                    // wholesale replacement would blank the module definition and push the next
+                    // search-result preview onto a live query (which can hang or fail).
                     var existing = data.Objects.FindIndex(o =>
                         o.SchemaName == obj.SchemaName && o.ObjectName == obj.ObjectName);
                     if (existing >= 0)
-                        data.Objects[existing] = obj;
+                        data.Objects[existing] = IncrementalRefreshMerge.Apply(data.Objects[existing], obj);
                     else
                         data.Objects.Add(obj);
                 }

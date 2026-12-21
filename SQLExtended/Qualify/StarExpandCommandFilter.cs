@@ -21,28 +21,6 @@ using System.Windows.Media;
 
 namespace SQLExtended.Qualify;
 
-[Export(typeof(IVsTextViewCreationListener))]
-[ContentType("SQL")]
-[TextViewRole(PredefinedTextViewRoles.Editable)]
-[Name("SQLExtended Star Expand Command Filter")]
-internal sealed class StarExpandCommandFilterProvider : IVsTextViewCreationListener
-{
-    [Import]
-    internal IVsEditorAdaptersFactoryService AdapterFactory { get; set; }
-
-    [Import]
-    internal IAsyncCompletionBroker CompletionBroker { get; set; }
-
-    public void VsTextViewCreated(IVsTextView textViewAdapter)
-    {
-        var wpfView = AdapterFactory?.GetWpfTextView(textViewAdapter);
-        if (wpfView == null)
-            return;
-
-        wpfView.Properties.GetOrCreateSingletonProperty(() => new StarExpandCommandFilter(textViewAdapter, wpfView, CompletionBroker));
-    }
-}
-
 /// <summary>
 /// Tab straight after a SELECT-list <c>*</c> or <c>alias.*</c> expands it to the column list, each column prefixed with its
 /// table's alias (GitHub issue #4) — <see cref="ColumnQualifier.ExpandStar"/> does the work, under one undo step.

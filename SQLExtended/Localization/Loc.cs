@@ -10,9 +10,10 @@ namespace SQLExtended.Localization;
 /// <summary>
 /// The string catalogue: one JSON file per language, embedded in this assembly, read once per session.
 /// <para>
-/// The language is the shell's own, so a machine running the Chinese SSMS language pack gets Chinese with no
-/// setting to find. <c>zh-Hans</c>, <c>zh-CN</c> and any other Chinese culture read the same file, because the
-/// two are the same translation and a language pack may report either.
+/// By default the language is the shell's own, so a machine running the Chinese SSMS language pack gets Chinese
+/// with no setting to find. <see cref="SetLanguage"/> overrides that at runtime from SQLExtended Settings (Auto,
+/// English or Simplified Chinese). <c>zh-Hans</c>, <c>zh-CN</c> and any other Chinese culture read the same file,
+/// because the two are the same translation and a language pack may report either.
 /// </para>
 /// <para>
 /// A key missing from the loaded language falls back to English one key at a time: features land in English
@@ -26,6 +27,7 @@ public sealed class Loc
 {
     public const string English = "en";
     public const string SimplifiedChinese = "zh-CN";
+    public const string Auto = "auto";
 
     private const string ResourcePrefix = "SQLExtended.Localization.";
 
@@ -41,6 +43,27 @@ public sealed class Loc
     }
 
     public static Loc Instance => LazyInstance.Value;
+
+    /// <summary>Raised after a language switch, so windows can refresh their captions. Windows opened later
+    /// read the catalogue directly and need no notification.</summary>
+    public static event EventHandler LanguageChanged;
+
+    /// <summary>
+    /// Switch the catalogue at runtime. <see cref="Auto"/> re-reads the shell's UI culture; any Simplified Chinese
+    /// culture resolves to the same catalogue, and anything else to English. An unreadable catalogue falls back
+    /// per key, so a switch cannot blank a window.
+    /// </summary>
+    public static void SetLanguage(string language)
+    {
+        string resolved = string.Equals(language, Auto, StringComparison.OrdinalIgnoreCase)
+            ? ResolveInitialLanguage()
+            : Normalize(language);
+        Instance.LoadLanguage(resolved);
+        LanguageChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Translate a caption that is stored as English text rather than as a catalogue key.</summary>
+    public static string T(string english) => Instance.FromEnglish(english);
 
     /// <summary>The language actually loaded: <see cref="English"/> or <see cref="SimplifiedChinese"/>.</summary>
     public string Language { get; private set; } = English;
@@ -104,6 +127,7 @@ public sealed class Loc
     {
         _fallback = TryReadStrings(English);
         _current = language == English ? _fallback : TryReadStrings(language);
+        _fromEnglish = null; // the English -> current map is language-specific; rebuild it on the next lookup
         Language = language;
     }
 

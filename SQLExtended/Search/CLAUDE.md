@@ -59,6 +59,10 @@ connection string**, so `SchemaQueryService.GetSchemaScript` gets only `schema.o
   It used to queue the write with `Dispatcher.BeginInvoke`; a later selection could clear the editor before
   that queued write ran, leaving the header with its object name and an empty preview. The editor is also
   scrolled home and redrawn explicitly after the write.
+- The pane shows `-- Loading schema...` while the fetch runs, never an empty document. A blank pane and a
+  fetch that never came back looked identical on screen, which is what hid the definition-loss bug below.
+  A preview that has to fall back to a live query because a DDL tick wiped the cached module definition
+  is fixed at the source in `Cache/IncrementalRefreshMerge.cs`, not here.
 
 ## SQL Search: Match whole word (issue #9)
 

@@ -7,26 +7,6 @@ using Microsoft.VisualStudio.Shell.Interop;
 
 namespace SQLExtended.EnvTabs;
 
-/// <summary>What the user chose when offered a rule for an unmapped connection.</summary>
-public enum NewRuleOutcome
-{
-    Create,
-    NotNow,
-    Never,
-}
-
-public readonly struct NewRuleResult
-{
-    public NewRuleResult(NewRuleOutcome outcome, EnvTabRule rule)
-    {
-        Outcome = outcome;
-        Rule = rule;
-    }
-
-    public NewRuleOutcome Outcome { get; }
-    public EnvTabRule Rule { get; }
-}
-
 /// <summary>
 /// The on-connect prompt: "you've connected somewhere with no rule — want one?".
 ///

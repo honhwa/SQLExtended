@@ -4,6 +4,7 @@ using SQLExtended.Cache;
 using SQLExtended.Diagnostics;
 using SQLExtended.Formatting;
 using SQLExtended.History;
+using SQLExtended.Localization;
 using SQLExtended.Snippets;
 using SQLExtended.Updates;
 using System;
@@ -15,6 +16,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace SQLExtended.Settings;
 
@@ -22,6 +24,13 @@ public partial class SQLExtendedSettingsDialog : Window
 {
     private SQLExtendedSettings _settings;
     private bool _isLoading;
+    private UILanguageOption _languageAtOpen;
+
+    /// <summary>
+    /// Original English captions of the elements already realised, so switching language can put the translated
+    /// text back without losing what the caption was. Newly realised elements are captured on the next apply.
+    /// </summary>
+    private readonly Dictionary<DependencyObject, Dictionary<DependencyProperty, string>> _originalCaptions = new();
 
     /// <summary>Backs the Diagnostics tab's grid. Mirrors <see cref="SQLExtendedLog.Buffer"/>, oldest first.</summary>
     private readonly ObservableCollection<DiagnosticLogEntry> _logEntries = new ObservableCollection<DiagnosticLogEntry>();
@@ -42,6 +51,13 @@ public partial class SQLExtendedSettingsDialog : Window
         LoadInfoLabels();
         LoadShortcuts();
         AttachDiagnosticLog();
+        _languageAtOpen = _settings.Language;
+        ApplyLanguage();
+        Tabs.SelectionChanged += (_, _) => ApplyLanguage(); // the other tabs' content is realised on first visit
+        Closing += (_, _) =>
+        {
+            if (DialogResult != true) Loc.SetLanguage(_languageAtOpen.ToCatalogueLanguage());
+        };
 
         if (!string.IsNullOrEmpty(initialTabHeader))
             SelectTabByHeader(initialTabHeader);
@@ -75,11 +91,81 @@ public partial class SQLExtendedSettingsDialog : Window
         }
     }
 
+    private void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || CboLanguage.SelectedIndex < 0) return;
+
+        ReadSettingsFromUI(); // keep edits made before the switch when generated controls are rebuilt
+        Loc.SetLanguage(((UILanguageOption)CboLanguage.SelectedIndex).ToCatalogueLanguage());
+        LoadLintRules(); // these captions are built in code, so rebuild them in the new language
+        ApplyLanguage();
+    }
+
+    private void LoadLintRules()
+    {
+        var disabled = new HashSet<string>(_settings.LintDisabledRules ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        LintRulesPanel.Children.Clear();
+        foreach (var rule in EditorDiagnostics.LintRuleCatalog.Rules)
+        {
+            LintRulesPanel.Children.Add(new CheckBox
+            {
+                Content = Loc.T(rule.Title),
+                ToolTip = Loc.T(rule.Description),
+                Tag = rule.Id,
+                IsChecked = !disabled.Contains(rule.Id),
+                Style = (Style)FindResource("DarkCheck"),
+                Margin = new Thickness(0, 2, 16, 2),
+            });
+        }
+    }
+
+    /// <summary>
+    /// Re-paint every caption already realised with the current catalogue. The window's XAML captions are plain
+    /// English text, not loc:Loc extensions, because those are one-shot at load time and cannot follow a switch.
+    /// </summary>
+    private void ApplyLanguage()
+    {
+        TranslateElement(this);
+    }
+
+    private void TranslateElement(DependencyObject element)
+    {
+        TranslateProperty(element, Window.TitleProperty);
+        TranslateProperty(element, TextBlock.TextProperty);
+        TranslateProperty(element, ContentControl.ContentProperty);
+        TranslateProperty(element, HeaderedContentControl.HeaderProperty);
+        TranslateProperty(element, ToolTipService.ToolTipProperty);
+
+        int count = VisualTreeHelper.GetChildrenCount(element);
+        for (int i = 0; i < count; i++)
+            TranslateElement(VisualTreeHelper.GetChild(element, i));
+    }
+
+    private void TranslateProperty(DependencyObject element, DependencyProperty property)
+    {
+        if (!_originalCaptions.TryGetValue(element, out Dictionary<DependencyProperty, string> captions))
+        {
+            captions = new Dictionary<DependencyProperty, string>();
+            _originalCaptions[element] = captions;
+        }
+
+        if (!captions.TryGetValue(property, out string original))
+        {
+            original = element.GetValue(property) as string;
+            if (string.IsNullOrEmpty(original)) return;
+            captions[property] = original;
+        }
+
+        element.SetCurrentValue(property, Loc.T(original));
+    }
+
     private void LoadSettingsToUI()
     {
         _isLoading = true;
         try
         {
+            CboLanguage.SelectedIndex = (int)_settings.Language;
+
             // IntelliSense
             ChkIntelliSenseEnabled.IsChecked = _settings.IntelliSenseEnabled;
             ChkSuppressBuiltIn.IsChecked = _settings.SuppressBuiltInIntelliSense;
@@ -108,21 +194,7 @@ public partial class SQLExtendedSettingsDialog : Window
             // Editor — live diagnostics
             ChkSyntaxDiagnostics.IsChecked = _settings.SyntaxDiagnosticsEnabled;
             ChkLintEnabled.IsChecked = _settings.LintEnabled;
-            var disabledLintRules = new HashSet<string>(_settings.LintDisabledRules ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-            LintRulesPanel.Children.Clear();
-            foreach (var rule in EditorDiagnostics.LintRuleCatalog.Rules)
-            {
-                var check = new CheckBox
-                {
-                    Content = rule.Title,
-                    ToolTip = rule.Description,
-                    Tag = rule.Id,
-                    IsChecked = !disabledLintRules.Contains(rule.Id),
-                    Style = (Style)FindResource("DarkCheck"),
-                    Margin = new Thickness(0, 2, 16, 2),
-                };
-                LintRulesPanel.Children.Add(check);
-            }
+            LoadLintRules();
 
             // Items are the schemes themselves; the combo shows DisplayName via the ToString below, so a
             // scheme added to CommentThemes appears here without touching this file.
@@ -225,6 +297,8 @@ public partial class SQLExtendedSettingsDialog : Window
 
     private void ReadSettingsFromUI()
     {
+        _settings.Language = (UILanguageOption)Math.Max(0, CboLanguage.SelectedIndex);
+
         // IntelliSense
         _settings.IntelliSenseEnabled = ChkIntelliSenseEnabled.IsChecked == true;
         _settings.SuppressBuiltInIntelliSense = ChkSuppressBuiltIn.IsChecked == true;
@@ -978,6 +1052,8 @@ public partial class SQLExtendedSettingsDialog : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
+        // A language changed while the dialog was open is a live catalogue change, not a saved setting.
+        Loc.SetLanguage(_languageAtOpen.ToCatalogueLanguage());
         DialogResult = false;
         Close();
     }
@@ -986,6 +1062,8 @@ public partial class SQLExtendedSettingsDialog : Window
     {
         _settings = SQLExtendedSettings.Defaults;
         LoadSettingsToUI();
+        Loc.SetLanguage(_settings.Language.ToCatalogueLanguage());
+        ApplyLanguage();
     }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
@@ -1019,48 +1097,4 @@ public partial class SQLExtendedSettingsDialog : Window
             ? value
             : fallback;
     }
-}
-
-/// <summary>
-/// Row model for the placeholder defaults DataGrid.
-/// </summary>
-internal sealed class PlaceholderDefaultItem : INotifyPropertyChanged
-{
-    private string _defaultValue;
-
-    public string Name { get; set; }
-
-    public string DefaultValue
-    {
-        get => _defaultValue;
-        set
-        {
-            if (_defaultValue != value)
-            {
-                _defaultValue = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DefaultValue)));
-            }
-        }
-    }
-
-    public event PropertyChangedEventHandler PropertyChanged;
-}
-
-/// <summary>
-/// One entry in the comment colour-scheme combo. A wrapper rather than binding the enum directly so the
-/// list shows the scheme's display name — the combo has no DisplayMemberPath, and an enum would show as
-/// "MonochromeRamp".
-/// </summary>
-/// <summary>One row of the Keyboard Shortcuts tab.</summary>
-internal sealed class ShortcutItem(string command, string shortcut)
-{
-    public string Command { get; } = command;
-    public string Shortcut { get; } = shortcut;
-}
-
-internal sealed class SchemeItem(Comments.CommentScheme scheme)
-{
-    public Comments.CommentScheme Scheme { get; } = scheme;
-
-    public override string ToString() => Comments.CommentThemes.DisplayName(Scheme);
 }

@@ -5,53 +5,6 @@ using System.Text;
 
 namespace SQLExtended.Crud;
 
-public enum CrudKind { Select, Insert, Update, Delete }
-
-/// <summary>A column as the generator needs it, adapted from the schema cache by the command layer.</summary>
-public sealed class CrudColumn
-{
-    public string Name { get; set; }
-    public string DataType { get; set; }
-    public bool Identity { get; set; }
-    public bool Computed { get; set; }
-    public bool RowVersion { get; set; }
-    public bool Nullable { get; set; }
-}
-
-/// <summary>A table and its key. Primary-key column names are unbracketed.</summary>
-public sealed class CrudTable
-{
-    public string Schema { get; set; }
-    public string Name { get; set; }
-    public List<CrudColumn> Columns { get; set; } = new();
-    public List<string> PrimaryKey { get; set; } = new();
-}
-
-/// <summary>Generation options. Templates are raw procedure bodies with placeholders.</summary>
-public sealed class CrudOptions
-{
-    public bool CreateOrAlter { get; set; }
-
-    /// <summary>
-    /// Placeholders: {Table}, {Columns}, {KeyWhere}, {SetList}, {Values}, {ParamList}. A custom template
-    /// replaces the default body for that kind; {Table} is always substituted.
-    /// </summary>
-    public Dictionary<CrudKind, string> Templates { get; } = new();
-}
-
-public sealed class CrudProcedure
-{
-    public CrudKind Kind { get; set; }
-    public string Name { get; set; }
-    public string Sql { get; set; }
-}
-
-public sealed class CrudResult
-{
-    public IReadOnlyList<CrudProcedure> Procedures { get; set; }
-    public string CombinedScript { get; set; }
-}
-
 /// <summary>
 /// Generates select/insert/update/delete procedures from a table's shape. Free of the cache, editor and shell
 /// so the tests can link it: every mistake here is a script that pastes and runs while changing the wrong rows.

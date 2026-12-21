@@ -4,60 +4,6 @@ using System.Linq;
 
 namespace SQLExtended.ScriptCast;
 
-/// <summary>One column of a result set as the reader reported it.</summary>
-internal sealed class ResultColumn(string name, Type type, string sqlType)
-{
-    public string Name { get; } = name ?? "";
-    public Type Type { get; } = type ?? typeof(object);
-    public string SqlType { get; } = sqlType ?? "";
-}
-
-/// <summary>One result set read from one database.</summary>
-internal sealed class ResultSetCapture(int ordinal, List<ResultColumn> columns)
-{
-    /// <summary>0-based position among the result sets this database returned, across all batches.</summary>
-    public int Ordinal { get; } = ordinal;
-    public List<ResultColumn> Columns { get; } = columns;
-    public List<object[]> Rows { get; } = new();
-
-    /// <summary>Column names and SQL types: what has to agree for two databases' rows to share a grid.</summary>
-    public string Shape => string.Join("\u001f", Columns.Select(c => c.Name.ToLowerInvariant() + "\u001e" + c.SqlType.ToLowerInvariant()));
-}
-
-/// <summary>What one database returned, in the order the targets are listed.</summary>
-internal sealed class DatabaseResults(string server, string database, IReadOnlyList<ResultSetCapture> resultSets)
-{
-    public string Server { get; } = server;
-    public string Database { get; } = database;
-    public IReadOnlyList<ResultSetCapture> ResultSets { get; } = resultSets;
-}
-
-/// <summary>A row of a merged grid: where it came from, then the database's own values.</summary>
-internal sealed class MergedRow(string server, string database, object[] values)
-{
-    public string Server { get; } = server;
-    public string Database { get; } = database;
-    public object[] Values { get; } = values;
-}
-
-/// <summary>One grid of the results: result set N from every database whose result set N has the same columns.</summary>
-internal sealed class MergedResultSet
-{
-    public int Ordinal { get; set; }
-    public List<ResultColumn> Columns { get; set; } = new();
-    public List<MergedRow> Rows { get; } = new();
-
-    /// <summary><c>server / database</c> for each database in this grid, in target order.</summary>
-    public List<string> Sources { get; } = new();
-
-    /// <summary>
-    /// This result set's columns differ from the main grid for the same ordinal. Kept apart rather than padded or
-    /// coerced into the main grid: a column that lines up by position but means something else is the kind of
-    /// wrong answer that looks right.
-    /// </summary>
-    public bool Mismatched { get; set; }
-}
-
 /// <summary>
 /// Merges per-database result sets into one grid per result set (issue #13): result set N of every database goes
 /// together, in target order, as long as its columns match. The shape most databases returned is the main grid

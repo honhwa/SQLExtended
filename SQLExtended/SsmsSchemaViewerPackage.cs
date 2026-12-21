@@ -82,6 +82,9 @@ public sealed class SsmsSchemaViewerPackage : AsyncPackage
         {
             var diagnosticSettings = Settings.SQLExtendedSettings.Current;
             Diagnostics.SQLExtendedLog.Configure(diagnosticSettings.DiagnosticLogEnabled, diagnosticSettings.DiagnosticLogToFile);
+
+            // Before the menu is built: MainMenuService reads Loc.Instance.FromEnglish when it composes its captions.
+            Localization.Loc.SetLanguage(diagnosticSettings.Language.ToCatalogueLanguage());
         }
         catch { /* the logger is not allowed to break the package it reports on */ }
 

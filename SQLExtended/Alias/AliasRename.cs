@@ -4,25 +4,6 @@ using System.Linq;
 
 namespace SQLExtended.Alias;
 
-/// <summary>A minimal edit over the original SQL text: replace <c>Length</c> chars at <c>Start</c>.</summary>
-public struct AliasTextEdit
-{
-    public int Start { get; set; }
-    public int Length { get; set; }
-    public string NewText { get; set; }
-}
-
-/// <summary>Why a rename was refused.</summary>
-public enum AliasRenameReject { None, NotAnAlias, Malformed, Taken, WouldCapture }
-
-/// <summary>The checked plan: either a set of edits, or the reason it was refused.</summary>
-public sealed class AliasRenameResult
-{
-    public bool Ok { get; set; }
-    public IReadOnlyList<AliasTextEdit> Edits { get; set; } = Array.Empty<AliasTextEdit>();
-    public AliasRenameReject Reason { get; set; }
-}
-
 /// <summary>
 /// Plans a scope-safe table-alias rename. The declaration and every reference bound to it are replaced;
 /// names that are taken in the same scope, malformed, or that would capture a different binding are refused.

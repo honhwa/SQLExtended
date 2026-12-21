@@ -91,5 +91,3 @@ internal static class JobActionService
         }
     }
 }
-
-internal enum JobAction { Start, Stop, Enable, Disable }

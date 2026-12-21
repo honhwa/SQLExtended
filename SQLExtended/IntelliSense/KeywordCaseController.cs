@@ -10,21 +10,6 @@ using System.Windows.Threading;
 namespace SQLExtended.IntelliSense;
 
 /// <summary>
-/// MEF listener that attaches a <see cref="KeywordCaseController"/> to every editable SQL view.
-/// </summary>
-[Export(typeof(IWpfTextViewCreationListener))]
-[Name("SQLExtended Keyword Case Controller")]
-[ContentType("SQL")]
-[TextViewRole(PredefinedTextViewRoles.Editable)]
-internal sealed class KeywordCaseControllerProvider : IWpfTextViewCreationListener
-{
-    public void TextViewCreated(IWpfTextView textView)
-    {
-        textView.Properties.GetOrCreateSingletonProperty(() => new KeywordCaseController(textView));
-    }
-}
-
-/// <summary>
 /// Recases SQL keywords as the user types. When a word is completed by a non-word boundary
 /// character (space, punctuation, newline), and that word is a standalone T-SQL keyword, it is
 /// rewritten to match the active formatter profile's keyword casing (Upper/Lower). Casing is

@@ -26,6 +26,14 @@ public sealed class SQLExtendedSettings
         DefaultValueHandling = DefaultValueHandling.Include
     };
 
+    // --- General ---
+
+    /// <summary>
+    /// Caption language. Auto follows the SSMS UI language pack; the other two override it. Applied at package
+    /// start and whenever the settings dialog saves, so a choice survives an SSMS restart.
+    /// </summary>
+    public UILanguageOption Language { get; set; } = UILanguageOption.Auto;
+
     // --- IntelliSense ---
 
     public bool IntelliSenseEnabled { get; set; } = true;
@@ -715,31 +723,4 @@ public sealed class SQLExtendedSettings
     }
 
     public static SQLExtendedSettings Defaults => new SQLExtendedSettings();
-}
-
-/// <summary>How far IntelliSense reaches into linked servers. Each level includes the ones before it.</summary>
-public enum LinkedServerCompletionLevel
-{
-    Off,
-    Names,
-    Databases,
-    Objects
-}
-
-public enum SearchScope
-{
-    CurrentDatabase,
-    AllCachedDatabases
-}
-
-/// <summary>
-/// Language selection for the statistics parser. Mirrors the languages the vendored parser core supports
-/// (see <c>StatisticsParser.Core.Parsing.ParserLanguage</c>), plus auto-detection.
-/// </summary>
-public enum StatisticsLanguageOption
-{
-    Auto,
-    English,
-    Spanish,
-    Italian
 }

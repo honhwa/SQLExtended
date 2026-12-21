@@ -6,26 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace SQLExtended.Safety;
 
-/// <summary>One statement that would remove data or an object: UPDATE/DELETE with no WHERE, a TRUNCATE, or a DROP.</summary>
-internal sealed class UnsafeDmlFinding
-{
-    public string Kind { get; set; }    // "UPDATE", "DELETE", "TRUNCATE" or "DROP"
-    public string Target { get; set; }
-    public int Line { get; set; }
-    public string Snippet { get; set; }
-}
-
-internal sealed class UnsafeDmlResult
-{
-    public List<UnsafeDmlFinding> Findings { get; } = new();
-
-    /// <summary>
-    /// The script did not parse, so nothing was checked. The guard lets it through — the server reports the
-    /// syntax error itself — but this is also what SQLCMD-mode scripts (<c>:setvar</c>, <c>$(var)</c>) look like.
-    /// </summary>
-    public bool ParseFailed { get; set; }
-}
-
 /// <summary>
 /// Finds statements that would remove data or an object in the text about to be executed: UPDATE and DELETE with
 /// no WHERE clause, every TRUNCATE TABLE, and every DROP of a table, view, procedure, function, trigger, synonym,

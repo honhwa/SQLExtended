@@ -8,39 +8,6 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace SQLExtended.SchemaCompare.Engine;
 
-/// <summary>How a change script is written.</summary>
-/// <remarks>Plain settable properties (no records/init): the engine is linked into the net48 test project.</remarks>
-public sealed class ScriptOptions
-{
-    /// <summary>True: the right becomes like the left (the script runs against the right). False: the other way.</summary>
-    public bool LeftToRight { get; set; } = true;
-
-    /// <summary>Drop objects that are only on the target. Off by default: a missing object is often just out of scope.</summary>
-    public bool IncludeDrops { get; set; }
-
-    /// <summary>One transaction, with every batch after a failed one skipped (SET NOEXEC ON).</summary>
-    public bool UseTransaction { get; set; } = true;
-
-    /// <summary>For the header: what each side is.</summary>
-    public string LeftName { get; set; } = "left";
-
-    public string RightName { get; set; } = "right";
-}
-
-public sealed class ChangeScript
-{
-    public string Text { get; set; } = "";
-    public int Created { get; set; }
-    public int Altered { get; set; }
-    public int Dropped { get; set; }
-
-    /// <summary>Data-loss risks and differences the script leaves for a person; each is also a comment in the script.</summary>
-    public List<string> Warnings { get; } = new();
-
-    /// <summary>Objects only on the target that weren't dropped because <see cref="ScriptOptions.IncludeDrops"/> is off.</summary>
-    public List<string> NotDropped { get; } = new();
-}
-
 /// <summary>
 /// Writes the T-SQL that turns the target side of a compare into the source side.
 ///

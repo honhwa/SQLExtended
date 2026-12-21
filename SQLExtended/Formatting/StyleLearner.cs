@@ -7,27 +7,6 @@ using System.Linq;
 
 namespace SQLExtended.Formatting;
 
-/// <summary>One option the learner would change, with the evidence it found in the sample.</summary>
-public sealed class StyleChange
-{
-    public string Option { get; set; }
-    public string From { get; set; }
-    public string To { get; set; }
-    public int ForCount { get; set; }
-    public int AgainstCount { get; set; }
-    public string Example { get; set; }
-}
-
-/// <summary>The profile inferred from a pasted sample, plus what changed and what could not be reproduced.</summary>
-public sealed class StyleMatchResult
-{
-    public bool Parsed { get; set; }
-    public string Error { get; set; }
-    public FormatterOptions Options { get; set; }
-    public List<StyleChange> Changes { get; } = new List<StyleChange>();
-    public List<int> UnreproducedLines { get; } = new List<int>();
-}
-
 /// <summary>
 /// "Match my style": observes an already-formatted SQL sample and returns a profile that lays SQL out
 /// the same way. The formatter changes only whitespace and case, so every option here is inferred from

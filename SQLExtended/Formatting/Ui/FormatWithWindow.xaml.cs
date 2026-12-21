@@ -1,6 +1,5 @@
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
-using SQLExtended.Formatting;
 using SQLExtended.Settings;
 using System;
 using System.Collections.Generic;
@@ -8,7 +7,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Interop;
 
-namespace SQLExtended;
+namespace SQLExtended.Formatting.Ui;
 
 /// <summary>
 /// Format With… (issue #8): tick the rules for one run, or pick, save, reorder and delete the presets that

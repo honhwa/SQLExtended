@@ -44,7 +44,7 @@
             <Setter Property="Padding" Value="2,3"/>
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
             <!-- Selection lives on the node, not the container: the tree is rebuilt from scratch every
-                 five seconds, and a container-held selection would not survive the next tick. -->
+            five seconds, and a container-held selection would not survive the next tick. -->
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">

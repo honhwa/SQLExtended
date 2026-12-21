@@ -4,18 +4,6 @@ using System.Linq;
 
 namespace SQLExtended.Tabs;
 
-public sealed class TabMatch
-{
-    public TabRecord Record { get; set; }
-    public IReadOnlyList<TabMatchSpan> MatchSpans { get; set; } = Array.Empty<TabMatchSpan>();
-}
-
-public sealed class TabMatchSpan
-{
-    public int Start { get; set; }
-    public int Length { get; set; }
-}
-
 /// <summary>
 /// Ranks tab records against a query across name, server, database and SQL preview. A wrong order is never an
 /// error — Enter just lands on a window the user did not mean — so the ranking is pinned by tests.

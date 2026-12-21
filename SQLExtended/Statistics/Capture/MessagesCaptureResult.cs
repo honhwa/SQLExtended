@@ -8,17 +8,6 @@ using System;
 
 namespace SQLExtended.Statistics.Capture;
 
-/// <summary>Outcome of a Messages-pane capture attempt. Everything except <see cref="Ok"/> is a reason we have no text.</summary>
-internal enum MessagesCaptureStatus
-{
-    Ok,
-    NoActiveWindow,
-    EmptyMessages,
-    ContractsAssemblyMissing,
-    ProxyUnavailable,
-    Failed
-}
-
 /// <summary>
 /// Result of <see cref="MessagesTabReader.GetMessagesTextAsync"/>: a status, the captured text when the status is
 /// <see cref="MessagesCaptureStatus.Ok"/>, and the underlying exception for the failure statuses. Failures are

@@ -14,28 +14,6 @@ using System.Runtime.InteropServices;
 
 namespace SQLExtended.IntelliSense;
 
-[Export(typeof(IVsTextViewCreationListener))]
-[ContentType("SQL")]
-[TextViewRole(PredefinedTextViewRoles.Editable)]
-[Name("SQLExtended Quote Pair Command Filter")]
-internal sealed class QuotePairCommandFilterProvider : IVsTextViewCreationListener
-{
-    [Import]
-    internal IVsEditorAdaptersFactoryService AdapterFactory { get; set; }
-
-    [Import]
-    internal IAsyncCompletionBroker CompletionBroker { get; set; }
-
-    public void VsTextViewCreated(IVsTextView textViewAdapter)
-    {
-        var wpfView = AdapterFactory?.GetWpfTextView(textViewAdapter);
-        if (wpfView == null)
-            return;
-
-        wpfView.Properties.GetOrCreateSingletonProperty(() => new QuotePairCommandFilter(textViewAdapter, wpfView, CompletionBroker));
-    }
-}
-
 /// <summary>
 /// Typing <c>'</c> in code inserts <c>''</c> with the caret between them; typing <c>'</c> on the closing quote it
 /// inserted steps over it; Backspace on an empty pair it inserted removes both. Only the closing quote this
