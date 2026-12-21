@@ -2,6 +2,8 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
+using ICSharpCode.AvalonEdit;
 using SQLExtended.Search;
 using SQLExtended.Settings;
 using Microsoft.VisualStudio.Shell;
@@ -19,7 +21,6 @@ public partial class SchemaDialog : Window
     private readonly string _objectName;
     private string _connectionString;
     private readonly string _highlightTerm;
-    private readonly string _initialScript;
 
     public SchemaDialog(string objectName, string schemaScript, string connectionString = null, string highlightTerm = null)
     {
@@ -28,7 +29,6 @@ public partial class SchemaDialog : Window
         _objectName = objectName;
         _connectionString = connectionString;
         _highlightTerm = highlightTerm;
-        _initialScript = schemaScript;
 
         ObjectNameHeader.Text = objectName;
         Title = $"Schema: {objectName}";
@@ -37,18 +37,27 @@ public partial class SchemaDialog : Window
 
         InitializeSyntaxHighlighting();
 
-        // AvalonEdit hosts its TextArea in a template. Inside a TabControl that template is not
-        // guaranteed to be applied while the window is still being constructed; writing Text before
-        // the editor has a visual tree leaves a fully populated document with no painted lines — the
-        // Copy button works but the pane is blank. Apply the script once the tab content is realized.
+        // Both editors are direct Grid children (not TabItem content), so the document is populated before the
+        // first measure pass. The layout pass is repeated once the window is loaded and rendered: AvalonEdit only
+        // builds visual lines while the view has a real size, and the Loaded event can arrive before the host has
+        // finished laying the window out.
+        SetScript(schemaScript);
+
         Loaded += (s, e) =>
         {
-            ApplyScript(_initialScript);
+            ShowTab(tempTable: false);
+            EnsureEditorRendered(SchemaTextBox);
             SchemaTextBox.Focus();
             HighlightTerm(_highlightTerm);
+            Dispatcher.BeginInvoke(new Action(() => EnsureEditorRendered(ActiveEditor)), DispatcherPriority.Loaded);
         };
+        ContentRendered += (s, e) => EnsureEditorRendered(ActiveEditor);
         Closing += (s, e) => SaveSize();
     }
+
+    private bool IsTempTableActive => TempTableTab.IsChecked == true;
+
+    private TextEditor ActiveEditor => IsTempTableActive ? TempTableTextBox : SchemaTextBox;
 
     /// <summary>
     /// Gives the dialog the SSMS main window as its owner if the caller did not supply one.
@@ -113,13 +122,9 @@ public partial class SchemaDialog : Window
         SchemaTextBox.ScrollTo(loc.Line, loc.Column);
     }
 
-    private void ApplyScript(string schemaScript)
+    /// <summary>Puts the script into the editors. The Schema tab is always the one shown afterwards.</summary>
+    private void SetScript(string schemaScript)
     {
-        // A tab whose content has never been realized has no TextArea to paint into. Force the
-        // Schema tab to be current and its editor template to exist before writing the document.
-        SchemaTabs.SelectedItem = SchemaTab;
-        SchemaTextBox.ApplyTemplate();
-
         SchemaTextBox.Text = schemaScript ?? "";
 
         bool isTable = TempTableScriptBuilder.IsTableScript(schemaScript);
@@ -129,7 +134,6 @@ public partial class SchemaDialog : Window
         {
             string tableName = TempTableScriptBuilder.ExtractObjectName(_objectName);
             var settings = SQLExtendedSettings.Load();
-            TempTableTextBox.ApplyTemplate();
             TempTableTextBox.Text = TempTableScriptBuilder.Build(schemaScript, tableName, settings.TempTableDropIfExists);
         }
         else
@@ -137,9 +141,57 @@ public partial class SchemaDialog : Window
             TempTableTextBox.Text = "";
         }
 
-        SchemaTextBox.UpdateLayout();
-        SchemaTextBox.ScrollToHome();
-        SchemaTextBox.TextArea.TextView.Redraw();
+        ShowTab(tempTable: false);
+        EnsureEditorRendered(SchemaTextBox);
+    }
+
+    private void ShowTab(bool tempTable)
+    {
+        if (SchemaTextBox == null || TempTableTextBox == null) return;
+
+        if (tempTable) TempTableTab.IsChecked = true;
+        else SchemaTab.IsChecked = true;
+
+        SchemaTextBox.Visibility = tempTable ? Visibility.Collapsed : Visibility.Visible;
+        TempTableTextBox.Visibility = tempTable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        // Checked fires once while InitializeComponent is still building the tree (SchemaTab has IsChecked="True").
+        if (SchemaTextBox == null || TempTableTextBox == null) return;
+
+        bool tempTable = TempTableTab.IsChecked == true;
+        SchemaTextBox.Visibility = tempTable ? Visibility.Collapsed : Visibility.Visible;
+        TempTableTextBox.Visibility = tempTable ? Visibility.Visible : Visibility.Collapsed;
+
+        var active = tempTable ? TempTableTextBox : SchemaTextBox;
+        Dispatcher.BeginInvoke(new Action(() => EnsureEditorRendered(active)), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Makes sure AvalonEdit has built visual lines for the document. TextView only creates them during measure,
+    /// and only when it has a non-zero height; if the first pass ran while the view was hidden or unmeasured the
+    /// editor stays blank while its Document — and therefore Copy — still has the full text. Redraw invalidates the
+    /// cached lines, UpdateLayout re-measures, and EnsureVisualLines is AvalonEdit's own fallback for a layout pass
+    /// that did not produce lines.
+    /// </summary>
+    private static void EnsureEditorRendered(TextEditor editor)
+    {
+        if (editor == null || editor.Visibility != Visibility.Visible) return;
+
+        try
+        {
+            var view = editor.TextArea.TextView;
+            view.Redraw();
+            editor.UpdateLayout();
+            view.EnsureVisualLines();
+            editor.ScrollToHome();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.SQLExtendedLog.Warning("SchemaDialog", "Could not lay out the schema editor", ex);
+        }
     }
 
     private void InitializeSyntaxHighlighting()
@@ -198,7 +250,7 @@ public partial class SchemaDialog : Window
             if (failure != null)
                 MessageBox.Show($"Error refreshing schema: {failure.Message}", "Schema Viewer", MessageBoxButton.OK, MessageBoxImage.Error);
             else if (!string.IsNullOrEmpty(newScript))
-                ApplyScript(newScript);
+                SetScript(newScript);
             else
                 MessageBox.Show($"Object '{objectName}' not found.", "Schema Viewer", MessageBoxButton.OK, MessageBoxImage.Warning);
         });
@@ -215,8 +267,8 @@ public partial class SchemaDialog : Window
     /// </summary>
     private void OpenInScriptWindow_Click(object sender, RoutedEventArgs e)
     {
-        bool tempTable = SchemaTabs.SelectedItem == TempTableTab;
-        string script = tempTable ? TempTableTextBox.Text : SchemaTextBox.Text;
+        bool tempTable = IsTempTableActive;
+        string script = ActiveEditor.Text;
         string connectionString = _connectionString;
         string objectName = _objectName;
 
@@ -233,12 +285,12 @@ public partial class SchemaDialog : Window
             {
                 Diagnostics.SQLExtendedLog.Warning("SchemaDialog", "Open in Script Window failed", ex);
             }
-        }), System.Windows.Threading.DispatcherPriority.Input);
+        }), DispatcherPriority.Input);
     }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        var activeEditor = SchemaTabs.SelectedItem == TempTableTab ? TempTableTextBox : SchemaTextBox;
+        var activeEditor = ActiveEditor;
 
         if (e.Key == Key.Escape)
         {
@@ -262,7 +314,7 @@ public partial class SchemaDialog : Window
 
     private void CopyToClipboard()
     {
-        var activeEditor = SchemaTabs.SelectedItem == TempTableTab ? TempTableTextBox : SchemaTextBox;
+        var activeEditor = ActiveEditor;
 
         try
         {
@@ -271,7 +323,7 @@ public partial class SchemaDialog : Window
             string originalTitle = Title;
             Title = $"Schema: {_objectName} \u2014 Copied!";
 
-            var timer = new System.Windows.Threading.DispatcherTimer
+            var timer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromSeconds(1.5)
             };

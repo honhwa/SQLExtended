@@ -45,26 +45,27 @@
             </Setter>
         </Style>
 
-        <!-- Dark theme TabItem style -->
-        <Style TargetType="TabItem">
+        <!-- Tab header look, without a TabControl hosting the editors. -->
+        <Style x:Key="TabHeaderButton" TargetType="RadioButton">
             <Setter Property="Background" Value="{DynamicResource SqlxSurfaceRaised}"/>
             <Setter Property="Foreground" Value="{DynamicResource SqlxTextSubtle}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource SqlxBorder}"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
+                    <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="TabBorder"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="1,1,1,0"
                                 Padding="{TemplateBinding Padding}"
                                 Margin="0,0,2,0">
-                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
+                            <ContentPresenter ContentSource="Content" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
+                            <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SqlxSurface}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource SqlxTextStrong}"/>
                                 <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource SqlxAccent}"/>
@@ -96,42 +97,71 @@
                    FontWeight="SemiBold"
                    Margin="4,4,4,8"/>
 
-        <!-- Tabbed schema view: Schema and Temp Table (tables only) -->
-        <TabControl Grid.Row="1" x:Name="SchemaTabs"
+        <!-- Schema / Temp Table tabs. The editors are plain children of a Grid, not TabItem content:
+             AvalonEdit inside a TabItem did not paint in SSMS (the document had the text, the view stayed
+             blank). Hosting the editors directly keeps them measured and rendered like every other editor. -->
+        <Grid Grid.Row="1" Margin="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal">
+                <RadioButton x:Name="SchemaTab"
+                             Content="Schema"
+                             Style="{StaticResource TabHeaderButton}"
+                             GroupName="SchemaViewTabs"
+                             IsChecked="True"
+                             Checked="Tab_Checked"/>
+                <RadioButton x:Name="TempTableTab"
+                             Content="Temp Table"
+                             Style="{StaticResource TabHeaderButton}"
+                             GroupName="SchemaViewTabs"
+                             Visibility="Collapsed"
+                             Checked="Tab_Checked"/>
+            </StackPanel>
+
+            <Border Grid.Row="1"
                     Background="{DynamicResource SqlxSurface}"
                     BorderBrush="{DynamicResource SqlxBorderSubtle}"
-                    Margin="4">
-            <TabItem Header="Schema" x:Name="SchemaTab">
-                <avalonedit:TextEditor x:Name="SchemaTextBox"
-                         IsReadOnly="True"
-                         ShowLineNumbers="True"
-                         WordWrap="False"
-                         FontFamily="Cascadia Code, Consolas, Courier New"
-                         FontSize="13"
-                         Background="{DynamicResource SqlxSurface}"
-                         Foreground="{DynamicResource SqlxText}"
-                         LineNumbersForeground="{DynamicResource SqlxLineNumber}"
-                         BorderThickness="0"
-                         Padding="4"
-                         HorizontalScrollBarVisibility="Auto"
-                         VerticalScrollBarVisibility="Auto"/>
-            </TabItem>
-            <TabItem Header="Temp Table" x:Name="TempTableTab" Visibility="Collapsed">
-                <avalonedit:TextEditor x:Name="TempTableTextBox"
-                         IsReadOnly="True"
-                         ShowLineNumbers="True"
-                         WordWrap="False"
-                         FontFamily="Cascadia Code, Consolas, Courier New"
-                         FontSize="13"
-                         Background="{DynamicResource SqlxSurface}"
-                         Foreground="{DynamicResource SqlxText}"
-                         LineNumbersForeground="{DynamicResource SqlxLineNumber}"
-                         BorderThickness="0"
-                         Padding="4"
-                         HorizontalScrollBarVisibility="Auto"
-                         VerticalScrollBarVisibility="Auto"/>
-            </TabItem>
-        </TabControl>
+                    BorderThickness="1">
+                <Grid>
+                    <avalonedit:TextEditor x:Name="SchemaTextBox"
+                             IsReadOnly="True"
+                             ShowLineNumbers="True"
+                             WordWrap="False"
+                             FontFamily="Cascadia Code, Consolas, Courier New"
+                             FontSize="13"
+                             Background="{DynamicResource SqlxSurface}"
+                             Foreground="{DynamicResource SqlxText}"
+                             LineNumbersForeground="{DynamicResource SqlxLineNumber}"
+                             BorderThickness="0"
+                             Padding="4"
+                             MinHeight="120"
+                             HorizontalAlignment="Stretch"
+                             VerticalAlignment="Stretch"
+                             HorizontalScrollBarVisibility="Auto"
+                             VerticalScrollBarVisibility="Auto"/>
+                    <avalonedit:TextEditor x:Name="TempTableTextBox"
+                             IsReadOnly="True"
+                             ShowLineNumbers="True"
+                             WordWrap="False"
+                             FontFamily="Cascadia Code, Consolas, Courier New"
+                             FontSize="13"
+                             Background="{DynamicResource SqlxSurface}"
+                             Foreground="{DynamicResource SqlxText}"
+                             LineNumbersForeground="{DynamicResource SqlxLineNumber}"
+                             BorderThickness="0"
+                             Padding="4"
+                             MinHeight="120"
+                             HorizontalAlignment="Stretch"
+                             VerticalAlignment="Stretch"
+                             Visibility="Collapsed"
+                             HorizontalScrollBarVisibility="Auto"
+                             VerticalScrollBarVisibility="Auto"/>
+                </Grid>
+            </Border>
+        </Grid>
 
         <!-- Bottom button bar -->
         <StackPanel Grid.Row="2"

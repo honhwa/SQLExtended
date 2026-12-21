@@ -92,6 +92,7 @@ load automatically when a file in that folder is opened, but not while merely pl
 | SQL Search, including Agent job steps | `SQLExtended/Search/CLAUDE.md` |
 | Schema cache — the refresh timer, the purge, and the four Schema Cache settings | `SQLExtended/Cache/CLAUDE.md` |
 | IntelliSense — identifier bracketing, the `sys.` catalog cache (`Cache/SystemCatalogCache.cs`), synonyms, linked servers (`Cache/LinkedServerCache.cs`) | `SQLExtended/IntelliSense/CLAUDE.md` |
+| QuickInfo — cache-driven hover (alias/column/proc signature/temp table/CTE), no server query on hover | `SQLExtended/QuickInfo/CLAUDE.md` |
 | Rainbow parentheses — the depth scanner, the editor tagger, `SQLExtendedSettings.Changed` | `SQLExtended/Rainbow/CLAUDE.md` |
 | Comment tags and banner headers — the scanner, the five colour schemes, the Fonts and Colors writer | `SQLExtended/Comments/CLAUDE.md` |
 | Live editor diagnostics — syntax error squiggles, 20 lint rules, per-feature and per-rule switches | `SQLExtended/EditorDiagnostics/CLAUDE.md` |

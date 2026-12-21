@@ -87,6 +87,13 @@
     <Compile Include="..\SQLExtended\Cache\Models\CachedColumn.cs" Link="Cache\Models\CachedColumn.cs" />
     <Compile Include="..\SQLExtended\Cache\Models\CachedForeignKey.cs" Link="Cache\Models\CachedForeignKey.cs" />
     <Compile Include="..\SQLExtended\Cache\Models\CachedIndex.cs" Link="Cache\Models\CachedIndex.cs" />
+    <Compile Include="..\SQLExtended\Cache\Models\CachedParameter.cs" Link="Cache\Models\CachedParameter.cs" />
+    <!-- QuickInfo: pure resolver + scope analyzer, free of the VS editor so they are testable here. -->
+    <Compile Include="..\SQLExtended\QuickInfo\QuickInfoModel.cs" Link="QuickInfo\QuickInfoModel.cs" />
+    <Compile Include="..\SQLExtended\QuickInfo\QuickInfoIdentifier.cs" Link="QuickInfo\QuickInfoIdentifier.cs" />
+    <Compile Include="..\SQLExtended\QuickInfo\IQuickInfoMetadata.cs" Link="QuickInfo\IQuickInfoMetadata.cs" />
+    <Compile Include="..\SQLExtended\QuickInfo\QuickInfoScope.cs" Link="QuickInfo\QuickInfoScope.cs" />
+    <Compile Include="..\SQLExtended\QuickInfo\QuickInfoResolver.cs" Link="QuickInfo\QuickInfoResolver.cs" />
     <Compile Include="..\SQLExtended\IntelliSense\JoinClauseBuilder.cs" Link="IntelliSense\JoinClauseBuilder.cs" />
     <Compile Include="..\SQLExtended\IntelliSense\UpdateTemplateBuilder.cs" Link="IntelliSense\UpdateTemplateBuilder.cs" />
     <Compile Include="..\SQLExtended\Cache\SystemCatalogSql.cs" Link="Cache\SystemCatalogSql.cs" />

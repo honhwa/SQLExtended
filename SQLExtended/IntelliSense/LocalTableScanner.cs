@@ -27,10 +27,17 @@ internal static class LocalTableScanner
     /// <summary>A table defined inline in the current script.</summary>
     internal sealed class LocalTable
     {
-        /// <summary>The reference name including its sigil, e.g. "#temp", "##global", "@tv".</summary>
+        /// <summary>The reference name including its sigil, e.g. "#temp", "##global", "@tv", or a CTE name.</summary>
         public string Name { get; set; }
         public bool IsTableVariable { get; set; }
         public bool IsGlobal { get; set; }
+
+        /// <summary>A common table expression (WITH name AS (...)); only returned when <c>includeCtes</c> is set.</summary>
+        public bool IsCte { get; set; }
+
+        /// <summary>Offset of the definition within the text passed to <see cref="Scan"/>; lets a caller scope a CTE to its statement.</summary>
+        public int StartOffset { get; set; }
+
         public List<CachedColumn> Columns { get; } = new();
     }
 
@@ -39,7 +46,11 @@ internal static class LocalTableScanner
     /// partially-typed scripts: ScriptDom usually yields a partial AST even with parse errors,
     /// and any failure falls back to an empty result so completion simply offers nothing extra.
     /// </summary>
-    public static IReadOnlyList<LocalTable> Scan(string sql)
+    /// <param name="includeCtes">
+    /// When true, also returns CTEs (WITH name [(cols)] AS (...)). Off by default so completion's existing
+    /// local-table list (temp tables and table variables only) does not change; QuickInfo opts in.
+    /// </param>
+    public static IReadOnlyList<LocalTable> Scan(string sql, bool includeCtes = false)
     {
         if (string.IsNullOrWhiteSpace(sql) || sql.Length > MaxParseLength)
             return Array.Empty<LocalTable>();
@@ -53,7 +64,8 @@ internal static class LocalTableScanner
         bool hasHash = sql.IndexOf('#') >= 0;
         bool maybeTableVar = sql.IndexOf("DECLARE", StringComparison.OrdinalIgnoreCase) >= 0 &&
                              sql.IndexOf("TABLE", StringComparison.OrdinalIgnoreCase) >= 0;
-        if (!hasHash && !maybeTableVar)
+        bool maybeCte = includeCtes && sql.IndexOf("WITH", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (!hasHash && !maybeTableVar && !maybeCte)
             return Array.Empty<LocalTable>();
 
         try
@@ -64,7 +76,11 @@ internal static class LocalTableScanner
 
             var visitor = new LocalTableVisitor();
             fragment.Accept(visitor);
-            return visitor.Tables;
+            if (includeCtes)
+                return visitor.Tables;
+
+            // CTEs were still visited (a CTE body can contain a temp table), so filter them out here.
+            return visitor.Tables.Where(t => !t.IsCte).ToList();
         }
         catch
         {
@@ -98,7 +114,7 @@ internal static class LocalTableScanner
             if (!IsTempName(name))
                 return;
 
-            var table = new LocalTable { Name = name, IsGlobal = name.StartsWith("##", StringComparison.Ordinal) };
+            var table = new LocalTable { Name = name, IsGlobal = name.StartsWith("##", StringComparison.Ordinal), StartOffset = node.StartOffset };
             AddColumns(table, node.Definition);
             Tables.Add(table);
         }
@@ -112,7 +128,7 @@ internal static class LocalTableScanner
             if (!name.StartsWith("@", StringComparison.Ordinal))
                 name = "@" + name;
 
-            var table = new LocalTable { Name = name, IsTableVariable = true };
+            var table = new LocalTable { Name = name, IsTableVariable = true, StartOffset = node.StartOffset };
             AddColumns(table, node.Body?.Definition);
             Tables.Add(table);
         }
@@ -127,8 +143,45 @@ internal static class LocalTableScanner
             if (!IsTempName(name))
                 return;
 
-            var table = new LocalTable { Name = name, IsGlobal = name.StartsWith("##", StringComparison.Ordinal) };
+            var table = new LocalTable { Name = name, IsGlobal = name.StartsWith("##", StringComparison.Ordinal), StartOffset = node.StartOffset };
+            AddSelectColumns(table, spec);
+            Tables.Add(table);
+        }
 
+        // WITH cte [(cols)] AS (SELECT …) — explicit column list, or the first SELECT list's names.
+        public override void Visit(CommonTableExpression node)
+        {
+            string name = node.ExpressionName?.Value;
+            if (string.IsNullOrEmpty(name))
+                return;
+
+            var table = new LocalTable { Name = name, IsCte = true, StartOffset = node.StartOffset };
+            if (node.Columns != null && node.Columns.Count > 0)
+            {
+                int ordinal = 1;
+                foreach (var col in node.Columns)
+                {
+                    if (string.IsNullOrEmpty(col?.Value))
+                        continue;
+                    table.Columns.Add(new CachedColumn
+                    {
+                        ColumnName = col.Value,
+                        Ordinal = ordinal++,
+                        DataType = "(derived)",
+                        IsNullable = true
+                    });
+                }
+            }
+            else if (node.QueryExpression is QuerySpecification spec)
+            {
+                AddSelectColumns(table, spec);
+            }
+
+            Tables.Add(table);
+        }
+
+        private static void AddSelectColumns(LocalTable table, QuerySpecification spec)
+        {
             int ordinal = 1;
             foreach (var element in spec.SelectElements)
             {
@@ -148,8 +201,6 @@ internal static class LocalTableScanner
                     IsNullable = true
                 });
             }
-
-            Tables.Add(table);
         }
 
         private static bool IsTempName(string name) =>

@@ -411,3 +411,13 @@ Objects, default **Names**) decides how far completion reaches:
 regex path), the type formatting, and the catalog filtering. **None of the remote calls have been run against a
 real linked server**, and the result column names (`CATALOG_NAME`, `TABLE_SCHEM`, `COLUMN_SIZE`, …) are taken from
 the documentation.
+
+## IntelliSense: local tables and CTEs
+
+`LocalTableScanner.Scan(sql, includeCtes = false)` scans `#temp` / `##global` (CREATE TABLE and SELECT … INTO)
+and `DECLARE @t TABLE` variables. The `includeCtes` flag is **off by default** so completion's local-table
+list stays what it was (temp tables and table variables only); `QuickInfo` opts in with `true` to get CTE
+names and their explicit column list or first-SELECT-list columns. `LocalTable.StartOffset` records where the
+definition starts in the scanned text, which `QuickInfoScope` uses to keep a CTE scoped to its own statement
+(a CTE belongs to one statement, a temp table to the batch). The cheap pre-filter skips the ScriptDom parse
+unless the text has `#`, `DECLARE`+`TABLE`, or (when CTEs are requested) `WITH`.

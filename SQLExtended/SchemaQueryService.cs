@@ -66,71 +66,11 @@ internal static class SchemaQueryService
     }
 
     /// <summary>
-    /// Clear all caches (script cache + quick info cache).
+    /// Clear all caches (schema script cache).
     /// </summary>
     public static void ClearCache()
     {
         _scriptCache.Clear();
-        _quickInfoCache.Clear();
-    }
-
-    // Cache for quick info tooltips
-    private static readonly ConcurrentDictionary<string, QuickInfoResult> _quickInfoCache = new();
-
-    /// <summary>
-    /// Lightweight check: does this object exist? Returns type and row count for tooltip.
-    /// Uses the shared cache when available; falls back to a direct query.
-    /// </summary>
-    public static QuickInfoResult GetQuickInfo(string connectionString, string database, string schema, string objectName)
-    {
-        string effectiveConnStr = ConnectionHelper.GetConnectionStringForDatabase(connectionString, database);
-        string cacheKey = $"{effectiveConnStr}|{schema ?? "?"}|{objectName}";
-
-        if (_quickInfoCache.TryGetValue(cacheKey, out var cached))
-            return cached;
-
-        // Try the shared schema cache first
-        var result = TryGetQuickInfoFromCache(effectiveConnStr, database, schema, objectName);
-
-        if (result == null)
-        {
-            // Fall back to direct SQL query
-            result = GetQuickInfoDirect(effectiveConnStr, database, schema, objectName);
-
-            // Trigger background cache load
-            EnsureDatabaseCached(connectionString, database);
-        }
-
-        if (result != null)
-            _quickInfoCache[cacheKey] = result;
-
-        return result;
-    }
-
-    /// <summary>
-    /// Result of a lightweight object existence check for hover tooltips.
-    /// </summary>
-    internal class QuickInfoResult
-    {
-        public string Schema { get; set; }
-        public string ObjectName { get; set; }
-        public string Database { get; set; }
-        public string ObjectType { get; set; }
-        public long RowCount { get; set; }
-        public string ConnectionString { get; set; }
-
-        public string ObjectTypeDisplay => ObjectType switch
-        {
-            "U" => "Table",
-            "V" => "View",
-            "P" => "Stored Procedure",
-            "FN" => "Scalar Function",
-            "IF" => "Inline Table Function",
-            "TF" => "Table Function",
-            _ => "Object"
-        };
-
-        public string QualifiedName => $"[{Schema}].[{ObjectName}]";
     }
 
     #region Cache-backed methods
@@ -325,39 +265,6 @@ internal static class SchemaQueryService
         return sb.ToString();
     }
 
-    private static QuickInfoResult TryGetQuickInfoFromCache(string connectionString, string database, string schema, string objectName)
-    {
-        var cache = SchemaCache.Instance;
-        string connKey = cache.GetConnectionKey(connectionString);
-
-        if (string.IsNullOrEmpty(database))
-        {
-            try
-            {
-                var builder = new SqlConnectionStringBuilder(connectionString);
-                database = builder.InitialCatalog;
-            }
-            catch { return null; }
-        }
-
-        var state = cache.GetState(connKey, database);
-        if (state != CacheState.Ready && state != CacheState.Stale)
-            return null;
-
-        var obj = cache.FindObject(connKey, database, schema, objectName);
-        if (obj == null) return null;
-
-        return new QuickInfoResult
-        {
-            Schema = obj.SchemaName,
-            ObjectName = obj.ObjectName,
-            Database = database,
-            ObjectType = obj.ObjectType,
-            RowCount = obj.RowCount,
-            ConnectionString = connectionString
-        };
-    }
-
     /// <summary>
     /// Ensures the database is loading/loaded in the shared cache.
     /// Fires and forgets — does not block the caller.
@@ -424,55 +331,6 @@ internal static class SchemaQueryService
         }
 
         return sb.ToString().TrimEnd();
-    }
-
-    private static QuickInfoResult GetQuickInfoDirect(string connectionString, string database, string schema, string objectName)
-    {
-        try
-        {
-            using var conn = SqlConnectionFactory.Create(connectionString);
-            conn.Open();
-
-            if (string.IsNullOrEmpty(schema))
-                schema = ResolveSchema(conn, objectName);
-
-            if (schema == null) return null;
-
-            const string sql = @"
-                SELECT o.type, p.rows
-                FROM sys.objects o
-                JOIN sys.schemas s ON o.schema_id = s.schema_id
-                LEFT JOIN (
-                    SELECT object_id, SUM(rows) as rows
-                    FROM sys.partitions
-                    WHERE index_id IN (0,1)
-                    GROUP BY object_id
-                ) p ON o.object_id = p.object_id
-                WHERE o.name = @name AND s.name = @schema
-                  AND o.type IN ('U','V','P','FN','IF','TF')";
-
-            using var cmd = new SqlCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@name", objectName);
-            cmd.Parameters.AddWithValue("@schema", schema);
-            cmd.CommandTimeout = 5;
-
-            using var reader = cmd.ExecuteReader();
-            if (!reader.Read()) return null;
-
-            return new QuickInfoResult
-            {
-                Schema = schema,
-                ObjectName = objectName,
-                Database = database,
-                ObjectType = (reader.GetString(0) ?? "").Trim(),
-                RowCount = reader.IsDBNull(1) ? 0 : Convert.ToInt64(reader.GetValue(1)),
-                ConnectionString = connectionString
-            };
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     /// <summary>

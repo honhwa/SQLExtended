@@ -1,5 +1,6 @@
 using System;
-using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -7,35 +8,34 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
-using SQLExtended.Cache;
-using SQLExtended.Cache.Models;
 using Microsoft.VisualStudio.Language.Intellisense;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Operations;
+using SQLExtended.Cache;
+using SQLExtended.Cache.Models;
+using SQLExtended.QuickInfo;
 
 namespace SQLExtended;
 
 /// <summary>
-/// Provides hover tooltips for SQL object names in the SSMS query editor.
-/// Shows object type, row count, and a clickable link to open the full schema dialog.
-/// Only triggers when the identifier appears in a SQL context (after FROM, JOIN, etc.).
+/// Hover tooltips for SQL identifiers in the SSMS query editor, driven entirely by the schema cache
+/// (no server round-trip on hover — a database not yet cached is kicked off in the background and the next
+/// hover shows the tooltip).
+///
+/// <para>Covers what the editor can name at the caret: table aliases (with their columns), columns (type,
+/// NULL/NOT NULL, PK, identity), table variables and #temp tables, CTEs, and real objects — tables, views,
+/// procedures and functions (with parameter signatures, plus a click target for the full schema dialog).
+/// The resolution itself lives in <see cref="QuickInfoResolver"/> and <see cref="QuickInfoScope"/>, both
+/// free of the editor so the tests link them.</para>
 /// </summary>
 internal sealed class SchemaQuickInfoSource : IAsyncQuickInfoSource
 {
+    private const string MonoFont = "Cascadia Code, Consolas, Courier New";
+
     private readonly ITextBuffer _textBuffer;
     private readonly ITextStructureNavigatorSelectorService _navigatorService;
     private bool _disposed;
-
-    // SQL identifier pattern: supports multi-part names with brackets
-    private static readonly Regex SqlIdentifierRegex = new Regex(
-        @"[\w@#\.\[\]]+",
-        RegexOptions.Compiled);
-
-    // Context patterns: keywords after which an identifier is likely a table/view/proc reference
-    private static readonly Regex ContextPattern = new Regex(
-        @"(?i)\b(?:FROM|(?:INNER|LEFT|RIGHT|CROSS|FULL(?:\s+OUTER)?)\s+JOIN|JOIN|INTO|UPDATE|DELETE(?:\s+FROM)?|TRUNCATE\s+TABLE|ALTER\s+TABLE|DROP\s+TABLE|INSERT\s+INTO|EXEC(?:UTE)?|TABLE)\s+$",
-        RegexOptions.Compiled);
 
     public SchemaQuickInfoSource(
         ITextBuffer textBuffer,
@@ -59,311 +59,266 @@ internal sealed class SchemaQuickInfoSource : IAsyncQuickInfoSource
             var triggerPoint = session.GetTriggerPoint(snapshot);
             if (!triggerPoint.HasValue) return null;
 
-            var position = triggerPoint.Value.Position;
+            int position = triggerPoint.Value.Position;
+            string document = snapshot.GetText();
 
-            // Get the full line text and find the identifier at the trigger position
-            var line = snapshot.GetLineFromPosition(position);
-            string lineText = line.GetText();
-            int columnInLine = position - line.Start.Position;
-
-            // Find the SQL identifier span at the cursor
-            string identifier = null;
-            int identStart = 0;
-            int identLength = 0;
-
-            foreach (Match match in SqlIdentifierRegex.Matches(lineText))
-            {
-                if (columnInLine >= match.Index && columnInLine < match.Index + match.Length)
-                {
-                    identifier = match.Value;
-                    identStart = match.Index;
-                    identLength = match.Length;
-                    break;
-                }
-            }
-
-            if (string.IsNullOrEmpty(identifier))
-            {
-                Log("No identifier found at position");
+            if (!QuickInfoIdentifierFinder.TryFind(document, position, out var found))
                 return null;
-            }
+            string identifier = found.Identifier;
+            var qualifierParts = found.QualifierParts;
+            int spanStart = found.SpanStart;
+            int spanLength = found.SpanLength;
 
-            // Clean the identifier (strip brackets, trailing punctuation)
-            string cleaned = identifier.Replace("[", "").Replace("]", "")
-                .TrimEnd('.', ';', ',', '(', ')', ' ').TrimStart(' ');
-            if (string.IsNullOrEmpty(cleaned)) return null;
+            Log($"Identifier: {identifier}, qualifier: {(qualifierParts.Count > 0 ? string.Join(".", qualifierParts) : "(none)")}");
 
-            // Skip obvious SQL keywords
-            if (IsSqlKeyword(cleaned))
-            {
-                Log($"Skipping keyword: {cleaned}");
-                return null;
-            }
-
-            // Context detection: check if this identifier follows a table-reference keyword
-            bool hasDot = identifier.Contains(".");
-            if (!hasDot)
-            {
-                // For single-part names, require SQL context
-                string textBefore = lineText.Substring(0, identStart);
-
-                // Also look at previous lines (up to ~500 chars back) for multi-line FROM/JOIN
-                if (identStart == 0 || string.IsNullOrWhiteSpace(textBefore))
-                {
-                    int charsToLookBack = Math.Min(500, position - line.Start.Position + line.Start.Position);
-                    int lookBackStart = Math.Max(0, position - 500);
-                    textBefore = snapshot.GetText(lookBackStart, position - lookBackStart);
-                }
-
-                if (!IsInSqlObjectContext(textBefore))
-                {
-                    Log($"No SQL context for: {cleaned}");
-                    return null;
-                }
-            }
-            // Multi-part names (schema.table) are very likely object references — skip context check
-
-            Log($"Identifier: {cleaned}, hasDot: {hasDot}");
-
-            // Parse the name
-            var (database, schema, name) = EditorHelper.ParseObjectName(cleaned);
-            if (string.IsNullOrEmpty(name)) return null;
-
-            // Get connection string (must happen on background thread safe — GetActiveConnectionString needs UI thread)
-            string connectionString = null;
+            // Connection and current database come from the UI thread; everything after runs on a background thread.
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            connectionString = ConnectionHelper.GetActiveConnectionString();
-
+            string connectionString = ConnectionHelper.GetActiveConnectionString();
             if (string.IsNullOrEmpty(connectionString))
             {
                 Log("No active connection string");
                 return null;
             }
-
-            // Ensure the schema cache is loading for this database
-            try
+            string currentDatabase = ConnectionHelper.GetCurrentDatabaseName();
+            if (string.IsNullOrEmpty(currentDatabase))
             {
-                string currentDb = database ?? ConnectionHelper.GetCurrentDatabaseName();
-                if (!string.IsNullOrEmpty(currentDb))
-                {
-                    var cache = SchemaCache.Instance;
-                    string connKey = cache.GetConnectionKey(connectionString);
-                    var state = cache.GetState(connKey, currentDb);
-                    if (state == CacheState.NotLoaded)
-                    {
-                        _ = cache.LoadDatabaseAsync(connectionString, currentDb);
-                    }
-                }
-            }
-            catch { }
-
-            Log($"Querying: db={database}, schema={schema}, name={name}");
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Lightweight existence check (runs on background thread)
-            var quickInfo = await Task.Run(
-                () => SchemaQueryService.GetQuickInfo(connectionString, database, schema, name),
-                cancellationToken);
-
-            if (quickInfo == null)
-            {
-                Log($"Object not found: {cleaned}");
+                Log("No current database");
                 return null;
             }
 
-            Log($"Found: {quickInfo.QualifiedName} ({quickInfo.ObjectTypeDisplay}, {quickInfo.RowCount} rows)");
+            cancellationToken.ThrowIfCancellationRequested();
 
-            // Build the applicability span
+            // Cache-only resolution. A database that is not loaded yet is kicked off and this hover returns
+            // nothing — the tooltip never waits on a server query.
+            var cache = SchemaCache.Instance;
+            string connKey = cache.GetConnectionKey(connectionString);
+            var state = cache.GetState(connKey, currentDatabase);
+            if (state == CacheState.NotLoaded)
+            {
+                _ = cache.LoadDatabaseAsync(connectionString, currentDatabase);
+                Log($"Cache not loaded for {currentDatabase}; started background load");
+            }
+
+            var metadata = new CacheQuickInfoMetadata(cache, connKey, currentDatabase);
+            Func<string, IQuickInfoMetadata> metadataForDatabase = db =>
+            {
+                if (string.IsNullOrEmpty(db) || string.Equals(db, currentDatabase, StringComparison.OrdinalIgnoreCase))
+                    return metadata;
+                var otherState = cache.GetState(connKey, db);
+                if (otherState == CacheState.NotLoaded)
+                {
+                    _ = cache.LoadDatabaseAsync(connectionString, db);
+                    return null;
+                }
+                return otherState == CacheState.Ready || otherState == CacheState.Stale
+                    ? new CacheQuickInfoMetadata(cache, connKey, db)
+                    : null;
+            };
+
+            var model = await Task.Run(() =>
+            {
+                var scope = QuickInfoScope.Analyze(document, position);
+                return QuickInfoResolver.Resolve(
+                    identifier, qualifierParts, scope, metadata, currentDatabase, connectionString, metadataForDatabase);
+            }, cancellationToken);
+
+            if (model == null)
+            {
+                Log($"No quick info for: {identifier}");
+                return null;
+            }
+
+            // Back on the UI thread (await resumed on the editor's context): WPF content is built here.
             var applicabilitySpan = snapshot.CreateTrackingSpan(
-                line.Start.Position + identStart, identLength, SpanTrackingMode.EdgeInclusive);
-
-            // Build the WPF tooltip element (must be created, but can be built here)
-            var tooltip = BuildTooltipElement(quickInfo, cleaned, session);
-
+                spanStart, spanLength, SpanTrackingMode.EdgeInclusive);
+            var tooltip = BuildTooltipElement(model, session);
             return new QuickInfoItem(applicabilitySpan, tooltip);
         }
         catch (OperationCanceledException)
         {
             return null;
         }
-        catch
+        catch (Exception ex)
         {
             // Never crash SSMS
+            Log($"QuickInfo failed: {ex.Message}");
             return null;
         }
     }
 
-    /// <summary>
-    /// Checks whether the text preceding the identifier indicates a SQL object reference context.
-    /// </summary>
-    private static bool IsInSqlObjectContext(string textBefore)
+    // ---- Tooltip rendering -------------------------------------------------------------------------------------
+
+    private UIElement BuildTooltipElement(QuickInfoModel model, IAsyncQuickInfoSession session)
     {
-        if (string.IsNullOrWhiteSpace(textBefore)) return false;
+        var panel = new StackPanel { MaxWidth = 420, Margin = new Thickness(0) };
 
-        // Trim trailing whitespace to match the regex
-        string trimmed = textBefore.TrimEnd();
-
-        // Check if the text ends with one of our context keywords
-        return ContextPattern.IsMatch(textBefore);
-    }
-
-    /// <summary>
-    /// Returns true if the word is a common SQL keyword (not a table/view name).
-    /// </summary>
-    private static bool IsSqlKeyword(string word)
-    {
-        switch (word.ToUpperInvariant())
+        var title = new TextBlock
         {
-            case "SELECT": case "FROM": case "WHERE": case "AND": case "OR":
-            case "INSERT": case "UPDATE": case "DELETE": case "INTO": case "VALUES":
-            case "SET": case "JOIN": case "INNER": case "LEFT": case "RIGHT":
-            case "OUTER": case "CROSS": case "FULL": case "ON": case "AS":
-            case "ORDER": case "BY": case "GROUP": case "HAVING": case "DISTINCT":
-            case "TOP": case "WITH": case "UNION": case "ALL": case "EXISTS":
-            case "IN": case "NOT": case "NULL": case "IS": case "LIKE": case "BETWEEN":
-            case "CASE": case "WHEN": case "THEN": case "ELSE": case "END":
-            case "BEGIN": case "COMMIT": case "ROLLBACK": case "TRANSACTION":
-            case "CREATE": case "ALTER": case "DROP": case "TABLE": case "VIEW":
-            case "INDEX": case "PROCEDURE": case "FUNCTION": case "TRIGGER":
-            case "EXEC": case "EXECUTE": case "DECLARE":
-            case "IF": case "WHILE": case "RETURN": case "PRINT": case "GO":
-            case "USE": case "DATABASE": case "SCHEMA": case "GRANT": case "REVOKE":
-            case "TRUNCATE": case "PRIMARY": case "KEY": case "FOREIGN": case "REFERENCES":
-            case "CONSTRAINT": case "DEFAULT": case "CHECK": case "UNIQUE":
-            case "CLUSTERED": case "NONCLUSTERED": case "ASC": case "DESC":
-            case "COUNT": case "SUM": case "AVG": case "MIN": case "MAX":
-            case "CAST": case "CONVERT": case "COALESCE": case "ISNULL":
-            case "GETDATE": case "NEWID": case "SCOPE_IDENTITY":
-            case "VARCHAR": case "NVARCHAR": case "INT": case "BIGINT":
-            case "BIT": case "DATETIME": case "FLOAT": case "DECIMAL":
-            case "CHAR": case "NCHAR": case "TEXT": case "NTEXT": case "IMAGE":
-            case "MONEY": case "SMALLMONEY": case "SMALLINT": case "TINYINT":
-            case "REAL": case "NUMERIC": case "BINARY": case "VARBINARY":
-            case "IDENTITY": case "OUTPUT": case "OVER": case "PARTITION":
-            case "ROW_NUMBER": case "RANK": case "DENSE_RANK": case "NTILE":
-            case "LAG": case "LEAD": case "FIRST_VALUE": case "LAST_VALUE":
-            case "APPLY": case "PIVOT": case "UNPIVOT": case "OFFSET": case "FETCH":
-            case "NEXT": case "ROWS": case "ONLY": case "PERCENT": case "TIES":
-            case "EXCEPT": case "INTERSECT": case "MERGE": case "USING":
-            case "MATCHED": case "TARGET": case "SOURCE":
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>
-    /// Builds the WPF tooltip element styled to match SSMS dark theme.
-    /// </summary>
-    private UIElement BuildTooltipElement(
-        SchemaQueryService.QuickInfoResult info,
-        string rawObjectName,
-        IAsyncQuickInfoSession session)
-    {
-        var panel = new StackPanel
-        {
-            MaxWidth = 350,
-            Margin = new Thickness(0)
+            Text = model.Title ?? "",
+            Foreground = Theme.ThemeManager.Get("SqlxHeading"),
+            FontWeight = FontWeights.Bold,
+            FontSize = 13,
+            FontFamily = new FontFamily(MonoFont),
+            TextWrapping = TextWrapping.Wrap,
         };
+        panel.Children.Add(title);
 
-        var border = new Border
+        if (!string.IsNullOrEmpty(model.Subtitle))
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = model.Subtitle,
+                Foreground = Theme.ThemeManager.Get("SqlxTextChrome"),
+                FontSize = 12,
+                Margin = new Thickness(0, 2, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+
+        if (model.Columns != null && model.Columns.Count > 0)
+        {
+            var columns = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            int nameWidth = 0;
+            foreach (var c in model.Columns)
+                nameWidth = Math.Max(nameWidth, (c.Name ?? "").Length);
+
+            foreach (var c in model.Columns)
+            {
+                columns.Children.Add(new TextBlock
+                {
+                    Text = FormatColumnLine(c, nameWidth),
+                    Foreground = Theme.ThemeManager.Get("SqlxTextChrome"),
+                    FontSize = 12,
+                    FontFamily = new FontFamily(MonoFont),
+                });
+            }
+
+            int hidden = model.TotalColumnCount - model.Columns.Count;
+            if (hidden > 0)
+            {
+                columns.Children.Add(new TextBlock
+                {
+                    Text = $"+{hidden} more columns",
+                    Foreground = Theme.ThemeManager.Get("SqlxTextSubtle"),
+                    FontSize = 11,
+                    FontFamily = new FontFamily(MonoFont),
+                    Margin = new Thickness(0, 2, 0, 0),
+                });
+            }
+            panel.Children.Add(columns);
+        }
+
+        if (model.Parameters != null && model.Parameters.Count > 0)
+        {
+            var parameters = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var p in model.Parameters)
+            {
+                parameters.Children.Add(new TextBlock
+                {
+                    Text = FormatParameterLine(p),
+                    Foreground = Theme.ThemeManager.Get("SqlxTextChrome"),
+                    FontSize = 12,
+                    FontFamily = new FontFamily(MonoFont),
+                });
+            }
+            panel.Children.Add(parameters);
+        }
+
+        if (model.Object != null)
+        {
+            var target = model.Object;
+            var linkText = new TextBlock
+            {
+                FontSize = 12,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 6, 0, 0),
+            };
+            var hyperlink = new Run("Click for full schema...")
+            {
+                Foreground = Theme.ThemeManager.Get("SqlxAccent"),
+            };
+            hyperlink.TextDecorations = TextDecorations.Underline;
+            linkText.Inlines.Add(hyperlink);
+            linkText.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;
+                OnTooltipClicked(target, session);
+            };
+            title.Cursor = Cursors.Hand;
+            title.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;
+                OnTooltipClicked(target, session);
+            };
+            panel.Children.Add(linkText);
+        }
+
+        return new Border
         {
             Background = Theme.ThemeManager.Get("SqlxSurfaceAlt"),
             BorderBrush = Theme.ThemeManager.Get("SqlxAccent"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
             Padding = new Thickness(10, 8, 10, 8),
-            Child = panel
+            Child = panel,
         };
-
-        // Object name line
-        var nameText = new TextBlock
-        {
-            Text = $"\U0001F4CB {info.QualifiedName}",
-            Foreground = Theme.ThemeManager.Get("SqlxHeading"),
-            FontWeight = FontWeights.Bold,
-            FontSize = 13,
-            FontFamily = new FontFamily("Cascadia Code, Consolas, Courier New"),
-            Margin = new Thickness(0, 0, 0, 4)
-        };
-        panel.Children.Add(nameText);
-
-        // Type and row count line
-        string details = info.ObjectTypeDisplay;
-        if (info.ObjectType == "U" || info.ObjectType == "V")
-            details += $" \u00B7 {info.RowCount:N0} rows";
-        if (!string.IsNullOrEmpty(info.Database))
-            details += $" \u00B7 {info.Database}";
-
-        var detailsText = new TextBlock
-        {
-            Text = details,
-            Foreground = Theme.ThemeManager.Get("SqlxTextChrome"),
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-        panel.Children.Add(detailsText);
-
-        // Clickable link to open full schema
-        var linkText = new TextBlock
-        {
-            FontSize = 12,
-            Cursor = Cursors.Hand
-        };
-        var hyperlink = new Run("Click for full schema...")
-        {
-            Foreground = Theme.ThemeManager.Get("SqlxAccent"),
-        };
-        hyperlink.TextDecorations = TextDecorations.Underline;
-        linkText.Inlines.Add(hyperlink);
-
-        linkText.MouseLeftButtonDown += (s, e) =>
-        {
-            e.Handled = true;
-            OnTooltipClicked(info, rawObjectName, session);
-        };
-        // Also make the name clickable
-        nameText.Cursor = Cursors.Hand;
-        nameText.MouseLeftButtonDown += (s, e) =>
-        {
-            e.Handled = true;
-            OnTooltipClicked(info, rawObjectName, session);
-        };
-
-        panel.Children.Add(linkText);
-
-        return border;
     }
 
-    /// <summary>
-    /// Handles click on the tooltip: dismisses QuickInfo and opens the SchemaDialog.
-    /// </summary>
-    private void OnTooltipClicked(
-        SchemaQueryService.QuickInfoResult info,
-        string rawObjectName,
-        IAsyncQuickInfoSession session)
+    private static string FormatColumnLine(QuickInfoColumnLine c, int nameWidth)
+    {
+        var sb = new StringBuilder();
+        sb.Append((c.Name ?? "").PadRight(nameWidth));
+        string type = c.DataType == "(derived)" ? "" : c.DataType;
+        if (!string.IsNullOrEmpty(type))
+        {
+            sb.Append("  ");
+            sb.Append(type);
+        }
+        sb.Append("  ");
+        sb.Append(c.IsNullable ? "NULL" : "NOT NULL");
+        if (c.IsPrimaryKey) sb.Append("  PK");
+        if (c.IsIdentity) sb.Append("  IDENTITY");
+        if (c.IsComputed) sb.Append("  COMPUTED");
+        return sb.ToString();
+    }
+
+    private static string FormatParameterLine(QuickInfoParameterLine p)
+    {
+        var sb = new StringBuilder();
+        sb.Append(p.Name ?? "");
+        if (!string.IsNullOrEmpty(p.DataType))
+        {
+            sb.Append("  ");
+            sb.Append(p.DataType);
+        }
+        if (p.IsOutput) sb.Append("  OUTPUT");
+        if (p.HasDefault) sb.Append("  = default");
+        return sb.ToString();
+    }
+
+    // ---- Click: open the full schema dialog --------------------------------------------------------------------
+
+    private void OnTooltipClicked(QuickInfoObjectTarget target, IAsyncQuickInfoSession session)
     {
         try
         {
-            // Dismiss the tooltip
-            ThreadHelper.JoinableTaskFactory.Run(async () =>
-            {
-                await session.DismissAsync();
-            });
+            ThreadHelper.JoinableTaskFactory.Run(async () => await session.DismissAsync());
         }
         catch { }
 
         // Build the script on a background thread, then open the dialog on the UI thread. RunAsync, not
-        // Run: building the script can open a second connection — for a module defined WITH ENCRYPTION it
-        // opens a dedicated administrator connection and briefly ALTERs the object — and blocking the UI
-        // thread on that freezes SSMS with nothing on screen to explain it.
+        // Run: building the script can open a connection — for a module defined WITH ENCRYPTION it opens a
+        // dedicated administrator connection and briefly ALTERs the object — and blocking the UI thread on
+        // that freezes SSMS with nothing on screen to explain it.
         _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
         {
             string schemaScript = null;
-
+            string objectName = target.Schema + "." + target.Name;
+            string connectionForTarget = target.ConnectionString;
             try
             {
-                schemaScript = await Task.Run(() => SchemaQueryService.GetSchemaScript(info.ConnectionString, rawObjectName));
+                connectionForTarget = ConnectionHelper.GetConnectionStringForDatabase(target.ConnectionString, target.Database);
+                schemaScript = await Task.Run(() => SchemaQueryService.GetSchemaScript(connectionForTarget, objectName));
             }
             catch { }
 
@@ -372,7 +327,7 @@ internal sealed class SchemaQuickInfoSource : IAsyncQuickInfoSource
             try
             {
                 if (!string.IsNullOrEmpty(schemaScript))
-                    new SchemaDialog(rawObjectName, schemaScript, info.ConnectionString).ShowDialog();
+                    new SchemaDialog(objectName, schemaScript, connectionForTarget).ShowDialog();
             }
             catch { }
         });
