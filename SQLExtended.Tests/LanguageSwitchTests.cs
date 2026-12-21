@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Text.RegularExpressions;
 using SQLExtended.Localization;
 using SQLExtended.Settings;
 using Xunit;
@@ -75,4 +79,49 @@ public sealed class LanguageSwitchTests
     [InlineData(SQLExtended.Settings.UILanguageOption.SimplifiedChinese, "zh-CN")]
     public void Each_language_option_maps_to_a_catalogue_language(SQLExtended.Settings.UILanguageOption option, string expected) =>
         Assert.Equal(expected, option.ToCatalogueLanguage());
+
+    /// <summary>
+    /// The settings dialog has no loc:Loc keys in its XAML; it translates its attributes by looking the English
+    /// text up in the catalogue at runtime. A caption missing from the map silently stays English, which is how
+    /// the whole dialog came to stay in English, so every display attribute has to resolve to a translation.
+    /// </summary>
+    [Fact]
+    public void Every_settings_dialog_caption_translates_to_chinese()
+    {
+        string root = AppContext.BaseDirectory;
+        while (root != null && !File.Exists(Path.Combine(root, "SQLExtended.slnx")))
+            root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar));
+        Assert.NotNull(root);
+
+        string xaml = File.ReadAllText(Path.Combine(root, "SQLExtended", "Settings", "SQLExtendedSettingsDialog.xaml"));
+        MatchCollection attributes = Regex.Matches(
+            xaml, "\\b(?:Text|Content|Header|ToolTip|Title|Watermark|Label)=\"(?<value>[^\"]*)\"");
+
+        // Product names and SQL keywords the Chinese SSMS UI also leaves in English, plus numeric choices.
+        var keptInEnglish = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "English", "IntelliSense", "SQLExtended", "ScriptCast",
+            "CREATE", "ALTER", "CREATE OR ALTER",
+        };
+
+        var untranslated = new List<string>();
+        string original = Loc.Instance.Language;
+        try
+        {
+            Loc.SetLanguage(Loc.SimplifiedChinese);
+            foreach (Match attribute in attributes)
+            {
+                string value = WebUtility.HtmlDecode(attribute.Groups["value"].Value);
+                if (value.Length == 0 || value.StartsWith("{", StringComparison.Ordinal)) continue;
+                if (keptInEnglish.Contains(value) || Regex.IsMatch(value, @"^(?:\d+|\$[a-z]+\$$)$")) continue;
+                if (string.Equals(Loc.T(value), value, StringComparison.Ordinal)) untranslated.Add(value);
+            }
+        }
+        finally
+        {
+            Loc.SetLanguage(original);
+        }
+
+        Assert.True(untranslated.Count == 0, "settings dialog captions with no Chinese translation:\n  " + string.Join("\n  ", untranslated));
+    }
 }

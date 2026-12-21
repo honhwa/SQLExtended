@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using SQLExtended.Localization;
 
 namespace SQLExtended.Settings
 {
@@ -7,6 +8,6 @@ namespace SQLExtended.Settings
     {
         public Comments.CommentScheme Scheme { get; } = scheme;
 
-        public override string ToString() => Comments.CommentThemes.DisplayName(Scheme);
+        public override string ToString() => Loc.T(Comments.CommentThemes.DisplayName(Scheme));
     }
 }

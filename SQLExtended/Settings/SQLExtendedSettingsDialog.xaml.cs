@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -53,7 +54,8 @@ public partial class SQLExtendedSettingsDialog : Window
         AttachDiagnosticLog();
         _languageAtOpen = _settings.Language;
         ApplyLanguage();
-        Tabs.SelectionChanged += (_, _) => ApplyLanguage(); // the other tabs' content is realised on first visit
+        Loaded += (_, _) => ApplyLanguage(); // the constructor pass walks the logical tree; this catches templated parts
+        Tabs.SelectionChanged += (_, _) => ApplyLanguage();
         Closing += (_, _) =>
         {
             if (DialogResult != true) Loc.SetLanguage(_languageAtOpen.ToCatalogueLanguage());
@@ -98,7 +100,27 @@ public partial class SQLExtendedSettingsDialog : Window
         ReadSettingsFromUI(); // keep edits made before the switch when generated controls are rebuilt
         Loc.SetLanguage(((UILanguageOption)CboLanguage.SelectedIndex).ToCatalogueLanguage());
         LoadLintRules(); // these captions are built in code, so rebuild them in the new language
+        LoadCommentSchemes();
+        LoadShortcuts();
         ApplyLanguage();
+        RefreshStatusTexts();
+    }
+
+    /// <summary>The comment scheme combo's wrapper objects show their localized display name, so rebuild them on a switch.</summary>
+    private void LoadCommentSchemes()
+    {
+        List<SchemeItem> items = Comments.CommentThemes.All.Select(s => new SchemeItem(s)).ToList();
+        CboCommentScheme.ItemsSource = items;
+        CboCommentScheme.SelectedItem = items.FirstOrDefault(i => i.Scheme == _settings.CommentScheme);
+    }
+
+    /// <summary>Status lines are assembled in code from sentences the walk cannot see; re-render them in the new language.</summary>
+    private void RefreshStatusTexts()
+    {
+        UpdateUpdatesStatusLabels();
+        UpdateHistoryStatus();
+        UpdateCacheStatus();
+        UpdateDiagnosticLogVisibility();
     }
 
     private void LoadLintRules()
@@ -120,9 +142,14 @@ public partial class SQLExtendedSettingsDialog : Window
     }
 
     /// <summary>
-    /// Re-paint every caption already realised with the current catalogue. The window's XAML captions are plain
-    /// English text, not loc:Loc extensions, because those are one-shot at load time and cannot follow a switch.
+    /// Re-paint every caption with the current catalogue. The window's XAML captions are plain English text, not
+    /// loc:Loc extensions, because those are one-shot at load time and cannot follow a switch.
     /// </summary>
+    /// <remarks>
+    /// Walks the logical tree, not the visual tree: before the window is shown (and for the content of tabs the
+    /// user has not opened yet, and ComboBox items whose popup has never been shown) the visual tree has no
+    /// children at all, so a visual walk leaves nearly the whole dialog in English.
+    /// </remarks>
     private void ApplyLanguage()
     {
         TranslateElement(this);
@@ -131,14 +158,50 @@ public partial class SQLExtendedSettingsDialog : Window
     private void TranslateElement(DependencyObject element)
     {
         TranslateProperty(element, Window.TitleProperty);
-        TranslateProperty(element, TextBlock.TextProperty);
-        TranslateProperty(element, ContentControl.ContentProperty);
-        TranslateProperty(element, HeaderedContentControl.HeaderProperty);
         TranslateProperty(element, ToolTipService.ToolTipProperty);
 
-        int count = VisualTreeHelper.GetChildrenCount(element);
-        for (int i = 0; i < count; i++)
-            TranslateElement(VisualTreeHelper.GetChild(element, i));
+        if (element is TextBlock block)
+        {
+            TranslateProperty(element, TextBlock.TextProperty);
+            TranslateInlines(block.Inlines);
+        }
+        if (element is Run run)
+        {
+            TranslateProperty(run, Run.TextProperty);
+        }
+        if (element is ContentControl)
+        {
+            TranslateProperty(element, ContentControl.ContentProperty);
+        }
+        if (element is HeaderedContentControl)
+        {
+            TranslateProperty(element, HeaderedContentControl.HeaderProperty);
+        }
+        if (element is DataGrid grid)
+        {
+            foreach (DataGridColumn column in grid.Columns)
+                TranslateProperty(column, DataGridColumn.HeaderProperty);
+        }
+
+        if (element is not FrameworkElement && element is not FrameworkContentElement)
+            return;
+
+        foreach (object child in LogicalTreeHelper.GetChildren(element))
+        {
+            if (child is DependencyObject dependencyChild)
+                TranslateElement(dependencyChild);
+        }
+    }
+
+    private void TranslateInlines(InlineCollection inlines)
+    {
+        foreach (Inline inline in inlines)
+        {
+            if (inline is Run run)
+                TranslateProperty(run, Run.TextProperty);
+            else if (inline is Span span)
+                TranslateInlines(span.Inlines);
+        }
     }
 
     private void TranslateProperty(DependencyObject element, DependencyProperty property)
@@ -198,9 +261,7 @@ public partial class SQLExtendedSettingsDialog : Window
 
             // Items are the schemes themselves; the combo shows DisplayName via the ToString below, so a
             // scheme added to CommentThemes appears here without touching this file.
-            CboCommentScheme.ItemsSource = Comments.CommentThemes.All.Select(s => new SchemeItem(s)).ToList();
-            CboCommentScheme.SelectedItem = ((System.Collections.Generic.List<SchemeItem>)CboCommentScheme.ItemsSource)
-                .FirstOrDefault(i => i.Scheme == _settings.CommentScheme);
+            LoadCommentSchemes();
             ChkShowColumnType.IsChecked = _settings.ShowColumnTypeInfo;
             ChkShowRowCounts.IsChecked = _settings.ShowRowCounts;
 
@@ -423,18 +484,23 @@ public partial class SQLExtendedSettingsDialog : Window
     /// <summary>Invariant-culture number text for the threshold boxes, matching how <see cref="ParseDouble"/> reads them back.</summary>
     private static string Num(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>A catalogue entry by key. Used for the captions and messages assembled in code rather than declared in XAML.</summary>
+    private static string LocText(string key) => Loc.Instance[key];
+
+    private static string LocFormat(string key, params object[] args) => Loc.Instance.Format(key, args);
+
     private void UpdateUpdatesStatusLabels()
     {
-        TxtUpdateCurrentVersion.Text = $"Current version: {UpdateCheckService.GetCurrentVersion()}";
+        TxtUpdateCurrentVersion.Text = LocFormat("SetDyn_CurrentVersion", UpdateCheckService.GetCurrentVersion());
 
         TxtUpdateLastCheck.Text =
             _settings.UpdateLastCheckUtc == DateTime.MinValue
-                ? "Last checked: never"
-                : $"Last checked: {_settings.UpdateLastCheckUtc.ToLocalTime():yyyy-MM-dd HH:mm}";
+                ? LocText("SetDyn_LastCheckedNever")
+                : LocFormat("SetDyn_LastChecked", _settings.UpdateLastCheckUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
 
         TxtUpdateSkipped.Text = string.IsNullOrEmpty(_settings.UpdateSkippedVersion)
-            ? "Skipped version: (none)"
-            : $"Skipped version: {_settings.UpdateSkippedVersion}";
+            ? LocText("SetDyn_SkippedNone")
+            : LocFormat("SetDyn_Skipped", _settings.UpdateSkippedVersion);
     }
 
     private void CheckUpdatesNow_Click(object sender, RoutedEventArgs e)
@@ -446,8 +512,8 @@ public partial class SQLExtendedSettingsDialog : Window
 
         UpdateCheckService.RunManualCheck();
         MessageBox.Show(
-            "Checking for updates… you'll see an InfoBar at the top of SSMS if a new version is available.",
-            "Check for Updates",
+            LocText("SetDyn_CheckUpdatesInfo"),
+            LocText("SetDyn_CheckUpdatesCaption"),
             MessageBoxButton.OK,
             MessageBoxImage.Information
         );
@@ -481,19 +547,21 @@ public partial class SQLExtendedSettingsDialog : Window
         try
         {
             long rows = HistoryService.Instance.IsInitialized ? HistoryService.Instance.RowCount : 0;
-            TxtHistoryStatus.Text = HistoryService.Instance.IsInitialized ? $"{rows:N0} snapshot(s) stored." : "History store not initialized.";
+            TxtHistoryStatus.Text = HistoryService.Instance.IsInitialized
+                ? LocFormat("SetDyn_HistoryStored", rows.ToString("N0"))
+                : LocText("SetDyn_HistoryNotInitialized");
         }
         catch
         {
-            TxtHistoryStatus.Text = "Unable to read history status.";
+            TxtHistoryStatus.Text = LocText("SetDyn_HistoryReadFailed");
         }
     }
 
     private void ClearHistory_Click(object sender, RoutedEventArgs e)
     {
         var result = MessageBox.Show(
-            "Delete all captured history snapshots? This cannot be undone.",
-            "Clear History",
+            LocText("SetDyn_ConfirmClearHistory"),
+            LocText("SetDyn_ClearHistoryCaption"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question
         );
@@ -508,7 +576,7 @@ public partial class SQLExtendedSettingsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Clear History", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, LocText("SetDyn_ClearHistoryCaption"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -522,7 +590,7 @@ public partial class SQLExtendedSettingsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Open Folder", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, LocText("Set_OpenFolder_49f98"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -539,16 +607,16 @@ public partial class SQLExtendedSettingsDialog : Window
                 string connKey = cache.GetConnectionKey(connStr);
                 var state = cache.GetState(connKey, db);
                 int count = cache.GetObjectCount(connKey, db);
-                TxtCacheStatus.Text = $"Current: {db} \u2014 {state} ({count:N0} objects)";
+                TxtCacheStatus.Text = LocFormat("SetDyn_CacheStatus", db, state, count.ToString("N0"));
             }
             else
             {
-                TxtCacheStatus.Text = "No active database connection.";
+                TxtCacheStatus.Text = LocText("SetDyn_NoActiveConnection");
             }
         }
         catch
         {
-            TxtCacheStatus.Text = "Unable to determine cache status.";
+            TxtCacheStatus.Text = LocText("SetDyn_CacheStatusUnknown");
         }
     }
 
@@ -643,7 +711,7 @@ public partial class SQLExtendedSettingsDialog : Window
         string code = TxtSnippetCode.Text?.Trim();
         if (string.IsNullOrEmpty(code))
         {
-            MessageBox.Show("Code is required.", "Save Snippet", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(LocText("SetDyn_CodeRequired"), LocText("SetDyn_SaveSnippetCaption"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -682,7 +750,7 @@ public partial class SQLExtendedSettingsDialog : Window
         if (SnippetList.SelectedItem is not SqlSnippet snippet)
             return;
 
-        var result = MessageBox.Show($"Delete snippet '{snippet.Code}'?", "Delete Snippet", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var result = MessageBox.Show(LocFormat("SetDyn_DeleteSnippetConfirm", snippet.Code), LocText("SetDyn_DeleteSnippetCaption"), MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (result == MessageBoxResult.Yes)
         {
@@ -694,7 +762,7 @@ public partial class SQLExtendedSettingsDialog : Window
 
     private void ImportSnippets_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*", Title = "Import Snippets" };
+        var dlg = new OpenFileDialog { Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*", Title = LocText("SetDyn_ImportSnippetsTitle") };
 
         if (dlg.ShowDialog() == true)
         {
@@ -704,7 +772,7 @@ public partial class SQLExtendedSettingsDialog : Window
                 var imported = Newtonsoft.Json.JsonConvert.DeserializeObject<List<SqlSnippet>>(json);
                 if (imported == null || imported.Count == 0)
                 {
-                    MessageBox.Show("No snippets found in file.", "Import", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(LocText("SetDyn_NoSnippetsInFile"), LocText("SetDyn_ImportCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -712,11 +780,11 @@ public partial class SQLExtendedSettingsDialog : Window
                     SnippetManager.Instance.SaveSnippet(snippet);
 
                 LoadSnippetList();
-                MessageBox.Show($"Imported {imported.Count} snippet(s).", "Import", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocFormat("SetDyn_ImportedSnippets", imported.Count), LocText("SetDyn_ImportCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to import: {ex.Message}", "Import Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(LocFormat("SetDyn_ImportFailed", ex.Message), LocText("SetDyn_ImportErrorCaption"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
@@ -726,7 +794,7 @@ public partial class SQLExtendedSettingsDialog : Window
         var dlg = new OpenFileDialog
         {
             Filter = "SQL Prompt Snippets (*.json)|*.json|All Files (*.*)|*.*",
-            Title = "Import SQL Prompt Snippets",
+            Title = LocText("SetDyn_ImportSqlPromptTitle"),
             Multiselect = true,
         };
 
@@ -758,19 +826,19 @@ public partial class SQLExtendedSettingsDialog : Window
         if (errors.Count > 0)
         {
             MessageBox.Show(
-                $"Imported {imported} snippet(s).\n\nSkipped {errors.Count} file(s):\n{string.Join("\n", errors)}",
-                "Import SQL Prompt",
+                LocFormat("SetDyn_ImportedPartial", imported, errors.Count, string.Join("\n", errors)),
+                LocText("SetDyn_ImportSqlPromptCaption"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning
             );
         }
         else if (imported == 0)
         {
-            MessageBox.Show("No snippets found in the selected file(s).", "Import SQL Prompt", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(LocText("SetDyn_NoSnippetsInFiles"), LocText("SetDyn_ImportSqlPromptCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else
         {
-            MessageBox.Show($"Imported {imported} snippet(s).", "Import SQL Prompt", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(LocFormat("SetDyn_ImportedSnippets", imported), LocText("SetDyn_ImportSqlPromptCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -779,7 +847,7 @@ public partial class SQLExtendedSettingsDialog : Window
         var dlg = new SaveFileDialog
         {
             Filter = "JSON Files (*.json)|*.json",
-            Title = "Export Snippets",
+            Title = LocText("SetDyn_ExportSnippetsTitle"),
             FileName = "sqlextended-snippets.json",
         };
 
@@ -789,11 +857,11 @@ public partial class SQLExtendedSettingsDialog : Window
             {
                 string json = Newtonsoft.Json.JsonConvert.SerializeObject(SnippetManager.Instance.Snippets, Newtonsoft.Json.Formatting.Indented);
                 File.WriteAllText(dlg.FileName, json);
-                MessageBox.Show("Snippets exported successfully.", "Export", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocText("SetDyn_SnippetsExported"), LocText("SetDyn_ExportCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to export: {ex.Message}", "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(LocFormat("SetDyn_ExportFailed", ex.Message), LocText("SetDyn_ExportErrorCaption"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
@@ -820,35 +888,35 @@ public partial class SQLExtendedSettingsDialog : Window
             string db = ConnectionHelper.GetCurrentDatabaseName();
             if (string.IsNullOrEmpty(connStr) || string.IsNullOrEmpty(db))
             {
-                MessageBox.Show("No active database connection.", "Refresh Cache", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocText("SetDyn_NoActiveConnection"), LocText("SetDyn_RefreshCacheCaption"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            CacheStatusBar.SetText($"Schema: Refreshing {db}...");
+            CacheStatusBar.SetText(LocFormat("SetDyn_StatusRefreshingDb", db));
             _ = System.Threading.Tasks.Task.Run(async () =>
             {
                 await SchemaCache.Instance.LoadDatabaseAsync(connStr, db, forceFullRefresh: true);
             });
-            TxtCacheStatus.Text = $"Refreshing {db}...";
+            TxtCacheStatus.Text = LocFormat("SetDyn_RefreshingDb", db);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Refresh Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, LocText("SetDyn_RefreshErrorCaption"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void RefreshAllCache_Click(object sender, RoutedEventArgs e)
     {
-        CacheStatusBar.SetText("Schema: Refreshing all databases...");
+        CacheStatusBar.SetText(LocText("SetDyn_StatusRefreshingAll"));
         SchemaCache.Instance.RefreshAllAsync();
-        TxtCacheStatus.Text = "Refreshing all databases...";
+        TxtCacheStatus.Text = LocText("SetDyn_RefreshingAll");
     }
 
     private void ClearCache_Click(object sender, RoutedEventArgs e)
     {
         var result = MessageBox.Show(
-            "Clear all cached schema data? This will remove all in-memory and persisted cache.",
-            "Clear Cache",
+            LocText("SetDyn_ConfirmClearCache"),
+            LocText("SetDyn_ClearCacheCaption"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question
         );
@@ -856,8 +924,8 @@ public partial class SQLExtendedSettingsDialog : Window
         if (result == MessageBoxResult.Yes)
         {
             SchemaCache.Instance.ClearAll();
-            CacheStatusBar.SetText("Schema: Cache cleared");
-            TxtCacheStatus.Text = "Cache cleared.";
+            CacheStatusBar.SetText(LocText("SetDyn_StatusCacheCleared"));
+            TxtCacheStatus.Text = LocText("SetDyn_CacheCleared");
         }
     }
 
@@ -964,8 +1032,8 @@ public partial class SQLExtendedSettingsDialog : Window
 
         TxtDiagnosticLogPath.Text =
             ChkDiagnosticLogToFile.IsChecked == true
-                ? "Writing to " + SQLExtendedLog.CurrentFilePath + " — one file per day, kept for a week."
-                : "Would write to " + SQLExtendedLog.LogDirectory + " — one file per day, kept for a week.";
+                ? LocFormat("SetDyn_DiagWritingTo", SQLExtendedLog.CurrentFilePath)
+                : LocFormat("SetDyn_DiagWouldWriteTo", SQLExtendedLog.LogDirectory);
 
         UpdateDiagnosticLogStatus();
     }
@@ -980,8 +1048,8 @@ public partial class SQLExtendedSettingsDialog : Window
 
         // Says "capturing" only when it actually is: ticking the box takes effect on OK, and until then the
         // grid is showing whatever was already captured.
-        string state = SQLExtendedLog.Enabled ? "capturing" : "starts when you press OK";
-        TxtDiagnosticLogStatus.Text = $"{_logEntries.Count:N0} of {SQLExtendedLog.Buffer.Capacity:N0} entries — {state}.";
+        string state = SQLExtendedLog.Enabled ? LocText("SetDyn_DiagCapturing") : LocText("SetDyn_DiagStartsOnOk");
+        TxtDiagnosticLogStatus.Text = LocFormat("SetDyn_DiagEntryCount", _logEntries.Count.ToString("N0"), SQLExtendedLog.Buffer.Capacity.ToString("N0"), state);
     }
 
     private void DiagnosticLogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1000,16 +1068,16 @@ public partial class SQLExtendedSettingsDialog : Window
             string text = SQLExtendedLog.Buffer.ToText();
             if (string.IsNullOrEmpty(text))
             {
-                TxtDiagnosticLogStatus.Text = "Nothing to copy.";
+                TxtDiagnosticLogStatus.Text = LocText("SetDyn_NothingToCopy");
                 return;
             }
 
             Clipboard.SetText(text);
-            TxtDiagnosticLogStatus.Text = "Copied the whole log to the clipboard.";
+            TxtDiagnosticLogStatus.Text = LocText("SetDyn_CopiedLog");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Copy Log", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, LocText("SetDyn_CopyLogCaption"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1030,7 +1098,7 @@ public partial class SQLExtendedSettingsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Open Folder", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, LocText("Set_OpenFolder_49f98"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1063,7 +1131,10 @@ public partial class SQLExtendedSettingsDialog : Window
         _settings = SQLExtendedSettings.Defaults;
         LoadSettingsToUI();
         Loc.SetLanguage(_settings.Language.ToCatalogueLanguage());
+        LoadCommentSchemes();
+        LoadShortcuts();
         ApplyLanguage();
+        RefreshStatusTexts();
     }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
