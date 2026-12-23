@@ -12,6 +12,20 @@ using System.Threading.Tasks;
 
 namespace SQLExtended.Formatting.Editor;
 
+/// <summary>MEF listener that attaches a <see cref="SemicolonFormatController"/> to every editable SQL view.</summary>
+[Export(typeof(IWpfTextViewCreationListener))]
+[Name("SQLExtended Semicolon Format Controller")]
+[ContentType("SQL")]
+[TextViewRole(PredefinedTextViewRoles.Editable)]
+internal sealed class SemicolonFormatControllerProvider : IWpfTextViewCreationListener
+{
+    [Import]
+    internal ITextBufferUndoManagerProvider UndoManagerProvider { get; set; }
+
+    public void TextViewCreated(IWpfTextView textView) =>
+        textView.Properties.GetOrCreateSingletonProperty(() => new SemicolonFormatController(textView, UndoManagerProvider));
+}
+
 /// <summary>
 /// Format on semicolon (issue #27, <see cref="SQLExtendedSettings.FormatOnSemicolon"/>, off by default): typing a
 /// <c>;</c> that ends a statement formats that statement. <see cref="SemicolonFormatter"/> decides what changes; this

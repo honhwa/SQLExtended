@@ -9,6 +9,107 @@ using System.Text;
 namespace SQLExtended.Qualify;
 
 /// <summary>
+/// The object a FROM item names, as the column lookup is asked for it. Server, Database and Schema are null where the
+/// reference left them out; Name keeps its sigil for a temp table or table variable ("#t", "@t").
+/// </summary>
+internal sealed class QualifierTableName(string server, string database, string schema, string name)
+{
+    public string Server { get; } = server;
+    public string Database { get; } = database;
+    public string Schema { get; } = schema;
+    public string Name { get; } = name;
+
+    public override string ToString() => string.Join(".", new[] { Server, Database, Schema, Name }.Where(p => p != null));
+}
+
+internal sealed class ColumnQualifierResult
+{
+    public bool Success { get; set; }
+    public string Sql { get; set; }
+    public string ErrorMessage { get; set; }
+    public int TablesAliased { get; set; }
+    public int ColumnsQualified { get; set; }
+
+    /// <summary>Unqualified column references left as written: not found, ambiguous, or in a scope with a source whose
+    /// columns are unknown.</summary>
+    public int ColumnsLeft { get; set; }
+}
+
+internal sealed class StarExpansionResult
+{
+    public bool Success { get; set; }
+    public string ErrorMessage { get; set; }
+
+    /// <summary>The input itself did not parse — a smaller piece of the script around the caret may.</summary>
+    public bool DidNotParse { get; set; }
+
+    /// <summary>The input with the edits applied.</summary>
+    public string Sql { get; set; }
+
+    /// <summary>The edits, in offsets of the input, for applying to an editor buffer as one change.</summary>
+    public IReadOnlyList<(int Start, int Length, string Text)> Edits { get; set; }
+
+    /// <summary>Where the column list ends in <see cref="Sql"/> — the caret goes there.</summary>
+    public int ExpansionEnd { get; set; }
+
+    public int ColumnsExpanded { get; set; }
+    public int TablesAliased { get; set; }
+
+    /// <summary>The column picker was closed without a choice: nothing was changed, and there is nothing to report.</summary>
+    public bool Cancelled { get; set; }
+}
+
+/// <summary>One column a SELECT-list <c>*</c> covers, as the column picker (issue #24) is offered it.</summary>
+internal sealed class StarColumn(string table, string alias, string column, string text, int tableIndex)
+{
+    /// <summary>The table as the FROM names it (<c>dbo.Person</c>), or its alias for a source with no name of its own.</summary>
+    public string Table { get; } = table;
+
+    /// <summary>What goes in front of the column: the table's alias, new or existing, or its name when it has none. Null
+    /// in an INSERT column list, where columns are never prefixed.</summary>
+    public string Alias { get; } = alias;
+
+    public string Column { get; } = column;
+
+    /// <summary>What is inserted for it: <c>p.[Ongoing Qty]</c>.</summary>
+    public string Text { get; } = text;
+
+    /// <summary>Which of the star's tables it belongs to, in FROM order — two tables can share a name and an alias cannot.</summary>
+    public int TableIndex { get; } = tableIndex;
+}
+
+/// <summary>How an expanded <c>*</c> lays out its column list: on one line, or one column per line under the first.</summary>
+internal sealed class StarListLayout
+{
+    public bool Stacked { get; set; }
+    public bool LeadingCommas { get; set; }
+
+    /// <summary>The leading comma sits at the column's own indent rather than being pulled back two characters.</summary>
+    public bool LeadingCommaKeepIndent { get; set; }
+
+    /// <summary>Whitespace reaching from the start of the line to the <c>*</c> — see <see cref="IndentFor"/>.</summary>
+    public string Indent { get; set; } = "";
+
+    public string NewLine { get; set; } = "\r\n";
+
+    /// <summary>The text in front of the <c>*</c> on its line, as whitespace: tabs kept, everything else a space, so the
+    /// stacked columns line up under the first whatever the tab width.</summary>
+    public static string IndentFor(string lineTextBeforeStar) =>
+        new((lineTextBeforeStar ?? "").Select(c => c == '\t' ? '\t' : ' ').ToArray());
+
+    public string Join(IReadOnlyList<string> items)
+    {
+        if (!Stacked)
+            return string.Join(", ", items);
+        if (!LeadingCommas)
+            return string.Join("," + NewLine + Indent, items);
+
+        string commaIndent = !LeadingCommaKeepIndent && Indent.EndsWith("  ", StringComparison.Ordinal) ? Indent.Substring(0, Indent.Length - 2) : Indent;
+        return string.Join(NewLine + commaIndent + ", ", items);
+    }
+}
+
+/// <summary>
 /// Gives every table in a SELECT's FROM an alias and prefixes every column reference with the alias of the table it
 /// belongs to (GitHub issue #3). The SQL is edited in place at ScriptDom's token offsets, never regenerated, so the
 /// layout and comments are the user's own. See <c>Qualify/CLAUDE.md</c> for why each guard exists.

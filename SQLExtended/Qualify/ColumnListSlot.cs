@@ -5,6 +5,15 @@ using System.IO;
 
 namespace SQLExtended.Qualify;
 
+internal enum ColumnListKind
+{
+    /// <summary><c>INSERT [INTO] t (</c> — the target's own columns, bare.</summary>
+    InsertColumns,
+
+    /// <summary><c>GROUP BY</c>, <c>ORDER BY</c> or <c>PARTITION BY</c> — the query's tables' columns, prefixed.</summary>
+    QueryList
+}
+
 /// <summary>
 /// Where Shift+Tab may open the column picker other than after a <c>*</c> (GitHub issue #24, step 2): straight after
 /// the <c>(</c> or a <c>,</c> of an INSERT column list, or after the <c>BY</c> or a <c>,</c> of a GROUP BY, ORDER BY or

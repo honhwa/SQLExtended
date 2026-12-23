@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -385,11 +385,7 @@
     <Compile Include="..\SQLExtended\Diagnostics\DiagnosticLogEventArgs.cs" Link="Diagnostics\DiagnosticLogEventArgs.cs" />
     <Compile Include="..\SQLExtended\EnvTabs\EnvTabGroup.cs" Link="EnvTabs\EnvTabGroup.cs" />
     <Compile Include="..\SQLExtended\EnvTabs\EnvTabGrouping.cs" Link="EnvTabs\EnvTabGrouping.cs" />
-    <Compile Include="..\SQLExtended\EnvTabs\EnvTabMatchMode.cs" Link="EnvTabs\EnvTabMatchMode.cs" />
-    <Compile Include="..\SQLExtended\Execution\CurrentStatementResult.cs" Link="Execution\CurrentStatementResult.cs" />
-    <Compile Include="..\SQLExtended\Export\ExportLayout.cs" Link="Export\ExportLayout.cs" />
-    <Compile Include="..\SQLExtended\Export\PermissionRow.cs" Link="Export\PermissionRow.cs" />
-    <Compile Include="..\SQLExtended\IntelliSense\AlterClause.cs" Link="IntelliSense\AlterClause.cs" />
+    <Compile Include="..\SQLExtended\EnvTabs\EnvTabMatchMode.cs" Link="EnvTabs\EnvTabMatchMode.cs" />    <Compile Include="..\SQLExtended\IntelliSense\AlterClause.cs" Link="IntelliSense\AlterClause.cs" />
     <Compile Include="..\SQLExtended\IntelliSense\DbccCommand.cs" Link="IntelliSense\DbccCommand.cs" />
     <Compile Include="..\SQLExtended\IntelliSense\KeywordContext.cs" Link="IntelliSense\KeywordContext.cs" />
     <Compile Include="..\SQLExtended\IntelliSense\SqlArgKind.cs" Link="IntelliSense\SqlArgKind.cs" />
@@ -420,22 +416,12 @@
     <Compile Include="..\SQLExtended\Monitoring\Replication\ReplIssueSeverity.cs" Link="Monitoring\Replication\ReplIssueSeverity.cs" />
     <Compile Include="..\SQLExtended\Monitoring\Replication\ReplSnapshot.cs" Link="Monitoring\Replication\ReplSnapshot.cs" />
     <Compile Include="..\SQLExtended\Monitoring\Replication\ReplThresholds.cs" Link="Monitoring\Replication\ReplThresholds.cs" />
-    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplTracerRow.cs" Link="Monitoring\Replication\ReplTracerRow.cs" />
-    <Compile Include="..\SQLExtended\Qualify\ColumnListKind.cs" Link="Qualify\ColumnListKind.cs" />
-    <Compile Include="..\SQLExtended\Qualify\ColumnPickerItem.cs" Link="Qualify\ColumnPickerItem.cs" />
-    <Compile Include="..\SQLExtended\Qualify\ColumnQualifierResult.cs" Link="Qualify\ColumnQualifierResult.cs" />
-    <Compile Include="..\SQLExtended\Qualify\QualifierTableName.cs" Link="Qualify\QualifierTableName.cs" />
-    <Compile Include="..\SQLExtended\Qualify\StarColumn.cs" Link="Qualify\StarColumn.cs" />
-    <Compile Include="..\SQLExtended\Qualify\StarExpansionResult.cs" Link="Qualify\StarExpansionResult.cs" />
-    <Compile Include="..\SQLExtended\Qualify\StarListLayout.cs" Link="Qualify\StarListLayout.cs" />
-    <Compile Include="..\SQLExtended\Rainbow\RainbowKind.cs" Link="Rainbow\RainbowKind.cs" />
+    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplTracerRow.cs" Link="Monitoring\Replication\ReplTracerRow.cs" />    <Compile Include="..\SQLExtended\Rainbow\RainbowKind.cs" Link="Rainbow\RainbowKind.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridColumnAggregate.cs" Link="ResultsGrid\Aggregates\GridColumnAggregate.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\Columns\GridColumnEntry.cs" Link="ResultsGrid\Columns\GridColumnEntry.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\CsvOptions.cs" Link="ResultsGrid\CsvOptions.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\Find\IGridCellSource.cs" Link="ResultsGrid\Find\IGridCellSource.cs" />
-    <Compile Include="..\SQLExtended\ResultsGrid\ResultGridData.cs" Link="ResultsGrid\ResultGridData.cs" />
-    <Compile Include="..\SQLExtended\ResultsGrid\XlsxWriteResult.cs" Link="ResultsGrid\XlsxWriteResult.cs" />
-    <Compile Include="..\SQLExtended\Safety\UnsafeDmlFinding.cs" Link="Safety\UnsafeDmlFinding.cs" />
+    <Compile Include="..\SQLExtended\ResultsGrid\ResultGridData.cs" Link="ResultsGrid\ResultGridData.cs" />    <Compile Include="..\SQLExtended\Safety\UnsafeDmlFinding.cs" Link="Safety\UnsafeDmlFinding.cs" />
     <Compile Include="..\SQLExtended\Safety\UnsafeDmlResult.cs" Link="Safety\UnsafeDmlResult.cs" />
     <Compile Include="..\SQLExtended\ScriptCast\CastListServer.cs" Link="ScriptCast\CastListServer.cs" />
     <Compile Include="..\SQLExtended\ScriptCast\DatabaseResults.cs" Link="ScriptCast\DatabaseResults.cs" />
@@ -481,10 +467,7 @@
     <Compile Include="..\SQLExtended\ScriptCast\ResultColumn.cs" Link="ScriptCast\ResultColumn.cs" />
     <Compile Include="..\SQLExtended\Monitoring\Performance\SqlVersion.cs" Link="Monitoring\Performance\SqlVersion.cs" />
     <Compile Include="..\SQLExtended\Alias\AliasScopeAnalyzer.cs" Link="Alias\AliasScopeAnalyzer.cs" />
-    <Compile Include="..\SQLExtended\Decryption\DacUnavailableException.cs" Link="Decryption\DacUnavailableException.cs" />
-    <Compile Include="..\SQLExtended\Export\SchemaExportOptions.cs" Link="Export\SchemaExportOptions.cs" />
-    <Compile Include="..\SQLExtended\Export\SecurityIndex.cs" Link="Export\SecurityIndex.cs" />
-    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplValueParser.cs" Link="Monitoring\Replication\ReplValueParser.cs" />
+    <Compile Include="..\SQLExtended\Decryption\DacUnavailableException.cs" Link="Decryption\DacUnavailableException.cs" />    <Compile Include="..\SQLExtended\Monitoring\Replication\ReplValueParser.cs" Link="Monitoring\Replication\ReplValueParser.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridAggregateAccumulator.cs" Link="ResultsGrid\Aggregates\GridAggregateAccumulator.cs" />
     <Compile Include="..\SQLExtended\ResultsGrid\Aggregates\GridAggregateFormat.cs" Link="ResultsGrid\Aggregates\GridAggregateFormat.cs" />
     <Compile Include="..\SQLExtended\ScriptCast\CastListFormatException.cs" Link="ScriptCast\CastListFormatException.cs" />

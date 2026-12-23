@@ -8,6 +8,47 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace SQLExtended.Export;
 
 /// <summary>
+/// What the SQLExtended layout adds to SMO's scripts (issue #21). All on by default; the MSSQLDump layout ignores them,
+/// because its every rule copies MSSQLDump.
+/// </summary>
+public sealed class SchemaExportOptions
+{
+    /// <summary>GRANT / DENY statements, in the file of the object they are on (database-wide ones in the grantee's file).</summary>
+    public bool Permissions { get; set; } = true;
+
+    /// <summary>Views, procedures, functions and triggers as CREATE OR ALTER rather than CREATE.</summary>
+    public bool CreateOrAlter { get; set; } = true;
+
+    /// <summary>The Security\Users, Security\Roles and Assemblies folders, with each principal's role memberships.</summary>
+    public bool UsersRolesAssemblies { get; set; } = true;
+
+    public static SchemaExportOptions Default => new();
+
+    /// <summary>Plain SMO output, as the MSSQLDump layout needs.</summary>
+    public static SchemaExportOptions None => new() { Permissions = false, CreateOrAlter = false, UsersRolesAssemblies = false };
+}
+
+/// <summary>One row of sys.database_permissions, with its target and grantee resolved to names.</summary>
+internal sealed class PermissionRow
+{
+    /// <summary>sys.database_permissions.class: 0 database, 1 object or column, 3 schema, 4 principal, 5 assembly, 6 type.</summary>
+    public int Class { get; set; }
+
+    /// <summary>sys.database_permissions.state: G grant, W grant with grant option, D deny, R revoke.</summary>
+    public string State { get; set; }
+
+    public string Permission { get; set; }
+    public string Schema { get; set; }
+    public string Name { get; set; }
+    public string Column { get; set; }
+
+    /// <summary>For class 4, what the target principal is: USER, ROLE or APPLICATION ROLE.</summary>
+    public string PrincipalKind { get; set; }
+
+    public string Grantee { get; set; }
+}
+
+/// <summary>
 /// The statements the SQLExtended layout writes itself rather than asking SMO for. Free of SMO and I/O so the tests can pin
 /// them. Every one has to come out the same from the same catalog, or a quiet night commits: the rows are sorted here, never
 /// left in the order the server returned them.
@@ -94,4 +135,71 @@ internal static class ExportStatements
     private static readonly HashSet<string> ModuleKeywords = new(StringComparer.OrdinalIgnoreCase) { "VIEW", "PROC", "PROCEDURE", "FUNCTION", "TRIGGER" };
 
     private static bool IsModuleKeyword(TSqlParserToken token) => token.Text != null && ModuleKeywords.Contains(token.Text);
+}
+
+/// <summary>
+/// A database's permissions and role memberships, read in one query and handed out file by file. Each file gets its own,
+/// sorted: memberships first (as ALTER ROLE … ADD MEMBER in the member's file), then permissions.
+/// </summary>
+internal sealed class SecurityIndex
+{
+    private readonly Dictionary<string, List<PermissionRow>> permissions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> memberOf = new(StringComparer.Ordinal);
+
+    public bool IncludePermissions { get; set; } = true;
+    public bool IncludeMemberships { get; set; } = true;
+
+    public void AddPermission(PermissionRow row)
+    {
+        string key = ExportStatements.KeyFor(row);
+        if (key == null) return;
+        if (!permissions.TryGetValue(key, out var list)) permissions[key] = list = new List<PermissionRow>();
+        list.Add(row);
+    }
+
+    public void AddMembership(string role, string member)
+    {
+        if (string.IsNullOrEmpty(role) || string.IsNullOrEmpty(member)) return;
+        string key = ExportStatements.PrincipalKey(member);
+        if (!memberOf.TryGetValue(key, out var list)) memberOf[key] = list = new List<string>();
+        list.Add(role);
+    }
+
+    /// <summary>
+    /// The batches to append to the file of the object <paramref name="key"/> names, each followed by GO and a blank line,
+    /// as the rest of the file is. Empty when there are none.
+    /// </summary>
+    public string ScriptFor(string key)
+    {
+        if (key == null) return "";
+        var sb = new StringBuilder();
+
+        if (IncludeMemberships && memberOf.TryGetValue(key, out var roles))
+        {
+            string member = key.Substring(key.IndexOf('|') + 1);
+            AppendBatch(sb, roles.OrderBy(r => r, StringComparer.Ordinal).Distinct().Select(r => ExportStatements.AddMember(r, member)));
+        }
+
+        if (IncludePermissions && permissions.TryGetValue(key, out var rows))
+        {
+            var ordered = rows
+                .OrderBy(r => r.Class)
+                .ThenBy(r => r.Column ?? "", StringComparer.Ordinal)
+                .ThenBy(r => r.Permission ?? "", StringComparer.Ordinal)
+                .ThenBy(r => r.State ?? "", StringComparer.Ordinal)
+                .ThenBy(r => r.Grantee ?? "", StringComparer.Ordinal)
+                .ThenBy(r => r.Name ?? "", StringComparer.Ordinal);
+            AppendBatch(sb, ordered.Select(ExportStatements.Statement).Where(s => s != null));
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendBatch(StringBuilder sb, IEnumerable<string> statements)
+    {
+        var list = statements.ToList();
+        if (list.Count == 0) return;
+        foreach (string statement in list) sb.Append(statement).Append("\r\n");
+        sb.Append("GO\r\n\r\n");
+    }
 }
